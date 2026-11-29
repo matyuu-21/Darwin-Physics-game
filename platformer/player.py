@@ -12,7 +12,6 @@ class Player:
             settings.player_height
         )
 
-        self.on_ground = False
         self.facing = 1 #right is 1 -1 is left
 
         self.gravity_scale = settings.PLANETS["EARTH"]
@@ -23,12 +22,17 @@ class Player:
 
         self.jump_cut_used = False
 
-        self.lives = settings.max_lives
+        self.lives = settings.starting_lives
         self.invincible_timer = 0
+        self.shield_active = False
+        self.super_jump_timer = 0
+        self.rainbow_timer = 0
         self.fell_out = False
 
         self.on_ground = False
         self.prev_bottom = self.rect.bottom
+        self.hit_ceiling = False
+        self.hit_block = None
 
     def set_planet(self, name):
         name = name.upper()
@@ -47,12 +51,17 @@ class Player:
         )
 
         self.on_ground = False
+        self.hit_ceiling = False
         self.coyote_timer = 0
         self.jump_buffer_timer = 0
         self.jump_cut_used = False
 
     def take_hit(self, source_x):
         if self.invincible_timer > 0 or self.lives <= 0:
+            return False
+
+        if self.shield_active:
+            self.shield_active = False
             return False
 
         self.lives -= 1
@@ -93,9 +102,14 @@ class Player:
 
     def get_jump_speed(self):
         if settings.gravity_jump_mode == "same_height":
-            return settings.jump_speed * math.sqrt(self.gravity_scale)
+            jump_speed = settings.jump_speed * math.sqrt(self.gravity_scale)
+        else:
+            jump_speed = settings.jump_speed
 
-        return settings.jump_speed
+        if self.super_jump_timer > 0:
+            jump_speed *= settings.super_jump_mult
+
+        return jump_speed
 
     def move_towards(self, current, target, amount):
         if current < target:
@@ -106,10 +120,14 @@ class Player:
 
         return current
 
-    def update(self, dt, keys, tilemap):
+    def update(self, dt, keys, tilemap, blocks=None):
+        self.hit_ceiling = False
+        self.hit_block = None
         self.prev_bottom = self.rect.bottom
         
         self.invincible_timer = max(0, self.invincible_timer - dt)
+        self.super_jump_timer = max(0, self.super_jump_timer - dt)
+        self.rainbow_timer = max(0, self.rainbow_timer - dt)
         dt = min(dt, 1 / 30)
 
         if self.on_ground:
@@ -141,9 +159,14 @@ class Player:
 
             self.vel.x += move_direction * acceleration * dt
 
+            run_speed = settings.max_run
+
+            if self.rainbow_timer > 0:
+                run_speed *= settings.rainbow_speed_mult
+
             self.vel.x = max(
-                -settings.max_run,
-                min(settings.max_run, self.vel.x)
+                -run_speed,
+                min(self.vel.x, run_speed)
             )
 
         else:
@@ -190,6 +213,7 @@ class Player:
         # y collis
         self.on_ground = False
 
+        moving_up = self.vel.y < 0
         self.pos.y += self.vel.y * dt
         self.rect.y = round(self.pos.y)
 
@@ -203,9 +227,23 @@ class Player:
 
                 elif self.vel.y < 0:
                     self.rect.top = tile_rect.bottom
+                    self.hit_ceiling = True
+            
 
                 self.pos.y = float(self.rect.y)
                 self.vel.y = 0
+
+        if moving_up and blocks is not None:
+            for block in blocks:
+                block_rect = block["rect"]
+
+                if self.rect.colliderect(block_rect):
+                    self.rect.top = block_rect.bottom
+                    self.pos.y = float(self.rect.y)
+                    self.vel.y = 0
+                    self.hit_ceiling = True
+                    self.hit_block = block
+                    break
 
         #respawning
 
@@ -216,6 +254,12 @@ class Player:
         if self.invincible_timer > 0:
             if int(self.invincible_timer * 10) % 2 == 0:
                 return
+        player_color = (255, 140, 0)
+
+        if self.rainbow_timer > 0:
+            hue = (pygame.time.get_ticks() * 0.001) % 1
+            player_color = pygame.Color(0)
+            player_color.hsva = (hue * 360, 100, 100, 100)
 
         screen_rect = camera.apply(self.rect)
-        pygame.draw.rect(screen, (255, 140, 0), screen_rect)
+        pygame.draw.rect(screen, player_color, screen_rect)

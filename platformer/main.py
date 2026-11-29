@@ -26,6 +26,8 @@ from stage_manager import StageManager
 from stage_select_scene import StageSelectScene
 from save_manager import SaveManager
 from boss_data import BOSSES
+from block_manager import BlockManager
+from powerup_manager import PowerUpManager
 
 class Fade:
     def __init__(self, screen):
@@ -146,6 +148,9 @@ class Game:
 
         self.tilemap.load(self.level_path)
 
+        self.block_manager = BlockManager(self.tilemap)
+        self.powerup_manager = PowerUpManager()
+
         self.player = Player(self.tilemap.spawn_point)
         self.coin_manager = CoinManager(self.tilemap)
         self.enemy_manager = EnemyManager(self.tilemap)
@@ -169,6 +174,7 @@ class Game:
         self.session.coins = 0
         self.session.double_score_timer = 0
         self.session.elapsed_time = 0
+        self.session.extra_life_notice_timer = 0
 
         self.game_state.change_state("playing")
 

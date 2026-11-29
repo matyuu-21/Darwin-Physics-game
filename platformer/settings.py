@@ -30,6 +30,15 @@ fall_mult = 1.3 #multiplier
 jump_cut = 0.45
 max_fall = 1500 #max downward speed
 
+powerup_rise_time = 0.35
+super_jump_time = 8
+super_jump_mult = 1.5
+
+double_score_time = 10
+
+rainbow_time = 8
+rainbow_speed_mult = 1.35
+
 coyote_time = 0.10 #jump time after a ledge
 jump_buffer = 0.12 #remembering jump press
 
@@ -48,6 +57,8 @@ camera_dead_zone = 80
 coin_score = 10
 stomp_score = 100
 shot_kill_score = 50
+block_bump_height = 12
+block_bump_time = 0.12
 
 #other enemy stats
 enemy_width = 52
@@ -59,7 +70,8 @@ stomp_bounce_held = 900
 stomp_forgiveness = 16
 enemy_squash_time = 0.25
 
-max_lives = 3
+starting_lives = 3
+max_lives = 5
 invincible_time = 1.5
 
 hit_knockback_x = 380

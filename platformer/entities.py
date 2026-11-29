@@ -77,7 +77,7 @@ class Enemy:
             self.height
         )
 
-        self.facing = 1
+        self.facing = -1
         self.vel_y = 0
         self.state = "walking"
         self.squash_timer = 0
@@ -110,23 +110,47 @@ class Enemy:
         self.vel_y += gravity * dt
         self.vel_y = min(self.vel_y, settings.max_fall)
 
+        obstacle_x = (
+            self.rect.right + 2
+            if self.facing > 0
+            else self.rect.left - 6
+        )
+
+        obstacle_rect = pygame.Rect(
+            obstacle_x, self.rect.top + 8, 4, self.height - 16
+        )
+
+        hazard_ahead = any(
+            obstacle_rect.colliderect(hazard)
+            for hazard in tilemap.hazard_rects
+        )
+
+        if hazard_ahead:
+            self.turn_around()
+
         foot_x = (
             self.rect.right + 2
             if self.facing > 0
-            else self.rect.left - 2
+            else self.rect.left -2
         )
 
         foot_rect = pygame.Rect(
-            foot_x,
-            self.rect.bottom + 1,
-            2, 2
+            foot_x, self.rect.bottom + 1, 4, 2
         )
 
         has_ground = bool(
             tilemap.get_solid_tiles(foot_rect)
         )
 
-        if not has_ground:
+        landing_probe = pygame.Rect(
+            foot_x, self.rect.bottom + 1, 4, settings.tile * 3
+        )
+
+        has_landing = bool(
+            tilemap.get_solid_tiles(landing_probe)
+        )
+
+        if not has_ground and not has_landing and not hazard_ahead:
             self.turn_around()
 
         self.pos.x += self.facing * settings.enemy_speed * dt
@@ -237,3 +261,89 @@ class Projectile:
         pygame.draw.rect(
             screen, (160, 110, 0), screen_rect, 2
         )
+
+class PowerUp:
+    def __init__(self, x, y, powerup_type, rise_time):
+        self.type = powerup_type
+
+        self.width = 36
+        self.height = 36
+
+        self.pos = pygame.Vector2(x, y)
+        self.rect = pygame.Rect(
+            round(x),
+            round(y),
+            self.width,
+            self.height
+        )
+
+        self.start_y = y
+        self.target_y = y - settings.tile
+
+        self.rise_time = rise_time
+        self.rise_timer = 0
+        self.bob_timer = 0
+
+        self.active = False
+        self.collected = False
+
+    def update(self, dt):
+        if self.collected:
+            return
+
+        if not self.active:
+            self.rise_timer += dt
+
+            progress = min(
+                self.rise_timer / self.rise_time, 1
+            )
+
+            self.pos.y = (
+                self.start_y - settings.tile * progress
+            )
+
+            if progress >= 1:
+                self.active = True
+                self.bob_timer = 0
+
+        else:
+            self.bob_timer += dt
+
+            bob_offset = math.sin(
+                self.bob_timer * 3
+            ) * 4
+
+            self.pos.y = self.target_y + bob_offset
+
+        self.rect.topleft = (
+            round(self.pos.x),
+            round(self.pos.y)
+        )
+
+    def draw(self, screen, camera):
+        if self.collected:
+            return
+
+        colors = {
+            "H": (220, 70, 70),
+            "S": (80, 170, 230),
+            "J": (80, 210, 100),
+            "D": (230, 210, 60),
+            "R": (180, 100, 230)
+        }
+
+        color = colors.get(
+            self.type, (255, 25, 255)
+        )
+
+        screen_rect = camera.apply(self.rect)
+
+        pygame.draw.rect(
+            screen, color, screen_rect
+        )
+
+        pygame.draw.rect(
+            screen, (40, 40, 40),
+            screen_rect, 3
+        )
+

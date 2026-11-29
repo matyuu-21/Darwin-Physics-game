@@ -31,7 +31,34 @@ class GameplayScene(Scene):
         game.session.elapsed_time += dt
 
         game.player.update(
-            dt, pygame.key.get_pressed(), game.tilemap
+            dt, pygame.key.get_pressed(), game.tilemap, game.block_manager.blocks
+        )
+
+        game.block_manager.update(dt)
+        game.powerup_manager.update(dt)
+
+        collected_powerups = game.powerup_manager.collect(game.player)
+
+        for powerup_type in collected_powerups:
+            if powerup_type == "H":
+                if game.player.lives < settings.max_lives:
+                    game.player.lives += 1
+                    game.session.extra_life_notice_timer = 1.5
+
+            elif powerup_type == "S":
+                game.player.shield_active = True
+
+            elif powerup_type == "J":
+                game.player.super_jump_timer = settings.super_jump_time
+
+            elif powerup_type == "D": 
+                game.session.double_score_timer = settings.double_score_time
+
+            elif powerup_type == "R":
+                game.player.rainbow_timer = settings.rainbow_time
+
+        game.block_manager.hit_block(
+            game.player, game.session, game.powerup_manager
         )
 
         game.enemy_manager.update(
@@ -43,6 +70,11 @@ class GameplayScene(Scene):
                 continue
 
             if not game.player.rect.colliderect(enemy.rect):
+                continue
+
+            if game.player.rainbow_timer > 0:
+                enemy.squash()
+                game.session.add_score(settings.stomp_score)
                 continue
 
             stomped = (
@@ -89,13 +121,18 @@ class GameplayScene(Scene):
         if game.player.fell_out:
             game.player.lives -= 1
 
+            game.player.respawn(
+                game.checkpoint_manager.respawn_point()
+            )
+            
             game.player.fell_out = False
             game.player.invincible_timer = settings.invincible_time
 
-        for hazard_rect in game.tilemap.hazard_rects:
-            if game.player.rect.colliderect(hazard_rect):
-                game.player.take_hit(hazard_rect.centerx)
-
+        if game.player.rainbow_timer <= 0:
+            for hazard_rect in game.tilemap.hazard_rects:
+                if game.player.rect.colliderect(hazard_rect):
+                    game.player.take_hit(hazard_rect.centerx)
+        
         if game.player.lives <= 0:
             game.change_scene("game_over")
             return
@@ -138,6 +175,8 @@ class GameplayScene(Scene):
         game = self.game
 
         game.tilemap.draw(screen, game.camera)
+        game.block_manager.draw(screen, game.camera)
+        game.powerup_manager.draw(screen, game.camera)
         game.checkpoint_manager.draw(screen, game.camera)
         game.coin_manager.draw(screen, game.camera)
         game.enemy_manager.draw(screen, game.camera)

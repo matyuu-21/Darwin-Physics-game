@@ -4,7 +4,7 @@ class StageManager:
             {   
                 "id": "classroom_1",
                 "name": "classroom 1",
-                "level_file": "test_level.txt",
+                "level_file": "classroom_1.txt",
                 "boss_id": "boss_1",
                 "par_time": 120 #stage timers like mario
             },

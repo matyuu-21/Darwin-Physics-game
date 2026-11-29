@@ -37,6 +37,45 @@ class HUD:
             game.screen.get_width() - 180, 50,
             (255, 215, 0)
         )
+        
+        
+        effect_y = 90
+
+        if game.player.shield_active:
+            self.draw_text(
+                screen, "Shield: READY",
+                15, effect_y, (80, 170, 230)
+            )
+            effect_y += 30
+
+        if game.player.super_jump_timer > 0:
+            self.draw_text(
+                screen,
+                f"Super Jump: {game.player.super_jump_timer:.1f}s",
+                15, effect_y, (80, 210, 100)
+            )
+            effect_y += 30
+
+        if game.session.double_score_timer > 0:
+            self.draw_text(
+                screen,
+                f"Double Score: {game.session.double_score_timer:.1f}s",
+                15, effect_y, (230, 210, 60)
+            )
+            effect_y += 30
+
+        if game.player.rainbow_timer > 0:
+            self.draw_text(
+                screen,
+                f"Rainbow Star: {game.player.rainbow_timer:.1f}s",
+                15, effect_y, (180, 100, 230)
+            )
+
+        if game.session.extra_life_notice_timer > 0:
+            self.draw_text(
+                screen, "+1 Life!",
+                15, effect_y, (255, 100, 100)
+            )
 
         controls = (
             "Move: A/D or Arrows | Jump: Space/W/Up | "

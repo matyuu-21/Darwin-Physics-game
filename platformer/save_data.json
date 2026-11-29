@@ -1,17 +1,6 @@
 {
-    "unlocked_stages": [
-        0,
-        1,
-        2
-    ],
-    "completed_stages": [
-        0,
-        1,
-        2
-    ],
+    "unlocked_stages": [0],
+    "completed_stages": [],
     "current_stage": 0,
-    "best_ranks": {
-        "classroom_1": "S",
-        "classroom_2": "S"
-    }
+    "best_ranks": {}
 }

@@ -79,6 +79,10 @@ class Tilemap:
                     self.spawns.append(("C", col, row))
                     self.tiles[row][col] = "."
 
+                elif tile == "E":
+                    self.spawns.append(("E", col, row))
+                    self.tiles[row][col] = "."
+
                 elif tile == "^":
                     spike_rect = pygame.Rect(
                         col * settings.tile + 8,
@@ -136,7 +140,7 @@ class Tilemap:
 
                     self.tiles[row][col] = "."
 
-                elif tile not in "#" + self.reserved_tiles:
+                elif tile not in "#." + self.reserved_tiles:
                     print("unknown tile")
 
         if not spawn_found:
@@ -149,6 +153,26 @@ class Tilemap:
 
             if self.width != expected_width:
                 print("boss room must end at level's right edge")
+
+        self.validate()
+
+    def validate(self):
+        for tile_type, col, row, in self.spawns:
+            if tile_type != "E":
+                continue
+
+            if self.boss_room_col is not None:
+                if col >= self.boss_room_col - 6:
+                    print(
+                        f"warning: enemy at ({col}, {row})"
+                        "is too close to the boss room"
+                    )
+
+            if not self.is_solid(col, row +1):
+                print(
+                    f"warning: enemy at ({col}, {row}) "
+                    "has no solid ground below"
+                )
 
     def close_gate(self):
         if self.boss_room_col is None:

@@ -1,9 +1,10 @@
-import pygame, settings
+import pygame, settings, math
 from boss_data import BOSSES
 
 class Boss:
     def __init__(self, boss_id, spawn_point, tilemap):
         self.data = BOSSES[boss_id]
+        self.boss_id = boss_id
 
         self.pos = pygame.Vector2(0, 0)
         self.rect = pygame.Rect(
@@ -28,6 +29,21 @@ class Boss:
 
         self.hit_flash_timer = 0
         self.finished = False
+
+        self.gravity_index = 0
+        self.hover_timer = 0
+        self.hover_base_y = self.rect.y
+        self.lunge_target_x = 0
+        self.lunge_distance = 0
+        self.lunge_hit = False
+
+        self.slash_timer = 0
+        self.slash_count = 0
+        self.slash_projectiles = []
+        self.slash_points = []
+        self.slash_projectiles = 0
+        self.slash_hit = False
+        self.slash_gap_timer = 0
 
     def wake_up(self):
 
@@ -69,6 +85,24 @@ class Boss:
 
         return hit_wall
 
+    def move_boss3(self, dt, player):
+        self.hover_timer += dt
+
+        hover_offset = self.data["hover_amp"] * math.sin(
+            self.hover_timer * self.data["hover_speed"]
+        )
+
+        self.rect.y = self.hover_base_y + hover_offset
+
+        distance = abs(player.rect.centerx - self.rect.centerx)
+
+        if distance > self.data["stop_distance"]:
+            direction = 1 if player.rect.centerx > self.rect.centerx else -1
+            self.rect.x += direction * self.data["walk_speed"] * dt
+
+        self.pos.update(self.rect.topleft)
+        self.facing -1 if player.rect.centerx < self.rect.centerx else 1
+
     def update(self, dt, player, tilemap):
         self.hit_flash_timer = max(
             0, self.hit_flash_timer - dt
@@ -91,6 +125,16 @@ class Boss:
             return
 
         if self.state == "idle":
+
+            if self.boss_id == "boss_3":
+                self.move_boss3(dt, player)
+
+                self.state_timer -= dt
+                if self.state_timer <= 0:
+                    self.state = "gravity_warning"
+                    self.state_timer = self.data["gravity_warning"]
+                return
+            
             if player.rect.centerx < self.rect.centerx:
                 self.facing = -1
             else:
@@ -102,16 +146,84 @@ class Boss:
             self.state_timer -= dt
 
             if self.state_timer <= 0:
-                self.state = "telegraph"
-                self.state_timer = self.data["telegraph_time"]
-
-                if player.rect.centerx < self.rect.centerx:
-                    self.facing = -1
+                if "slash_speed" in self.data:
+                    self.start_slash(player)
                 else:
-                    self.facing = 1
+                    self.state = "telegraph"
+                    self.state_timer = self.data["telegraph_time"]
+
+                    if player.rect.centerx < self.rect.centerx:
+                        self.facing = -1
+                    else:
+                        self.facing = 1
+
+            return
+        if self.state == "slash_warning":
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "slash"
+                self.slash_projectiles = 0
+                self.slash_hit = False
 
             return
 
+        if self.state == "slash":
+            path_length = 0
+
+            for i in range(1, len(self.slash_points)):
+                path_length += pygame.Vector2(
+                    self.slash_points[i]
+                ).distance_to(self.slash_points[i - 1])
+
+            if path_length <= 0:
+                self.state = "recover"
+                self.state_timer = self.data["recover_time"]
+                return
+
+            self.slash_progress += (
+                self.data["slash_speed"] * dt / path_length
+            )
+
+            index = min(20, int(self.slash_progress * 20))
+
+            slash_pos = self.slash_points[index]
+
+            slash_rect = pygame.Rect(
+                slash_pos[0] - 20,
+                slash_pos[1] - 20,
+                40,
+                40 
+            )
+
+            if (
+                not self.slash_hit
+                and slash_rect.colliderect(player.rect)
+            ):
+                player.take_hit(self.rect.centerx)
+                self.slash_hit = True
+
+
+            if self.slash_progress >= 1:
+                self.slash_count += 1
+
+                if self.slash_count >= self.data["slash_count"]:
+                    self.state = "recover"
+                    self.state_timer = self.data["recover_time"]
+                else:
+                    self.state = "slash_gap"
+                    self.slash_gap_timer = self.data["slash_gap"]
+
+            return
+
+        if self.state == "slash_gap":
+            self.slash_gap_timer -= dt
+
+            if self.slash_gap_timer <= 0:
+                self.start_slash(player)
+            return
+
+        
         if self.state == "telegraph":
             self.state_timer -= dt
 
@@ -130,13 +242,112 @@ class Boss:
                 self.state_timer = self.data["recover_time"]
 
             return
+        if self.state == "gravity_warning":
+            self.state_timer -= dt
 
+            if self.state_timer <= 0:
+                planets = self.data["gravity_planets"]
+
+                player.set_planet(
+                    planets[self.gravity_index]
+                )
+
+                self.gravity_index += 1
+                if self.gravity_index >= len(planets):
+                    self.gravity_index = 0
+
+                self.state = "lunge_warning"
+                self.state_timer = self.data["lunge_warning"]
+                self.lunge_target_x = player.rect.centerx
+
+            return
+
+        if self.state == "lunge_warning":
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                direction = (
+                    1 if self.lunge_target_x > self.rect.centerx
+                    else -1
+                )
+
+                self.facing = direction
+                self.lunge_distance = 0
+                self.lunge_hit = False
+                self.state = "lunge"
+            return
+
+        if self.state == "lunge":
+            move_amount = self.data["lunge_speed"] * dt
+
+            remaining = (
+                self.data["lunge_max_distance"]
+                - self.lunge_distance
+            )
+
+            move_amount = min(move_amount, remaining)
+
+            self.rect.x += self.facing * move_amount
+
+            self.rect.left = max(
+                self.room_left, self.rect.left
+            )
+            self.rect.right = min(
+                self.room_right, self.rect.right
+            )
+
+            self.lunge_distance += move_amount
+
+            self.pos.update(self.rect.topleft)
+
+            if (
+                not self.lunge_hit and self.rect.colliderect(player.rect)
+            ):
+                player.take_hit(self.rect.centerx)
+                self.lunge_hit = True
+
+            if self.lunge_distance >= self.data["lunge_max_distance"]:
+                self.state = "recover"
+                self.state_timer = self.data["recover_time"]
+
+            return
+
+        
         if self.state == "recover":
             self.state_timer -= dt
 
             if self.state_timer <= 0:
                 self.state = "idle"
                 self.state_timer = self.data["idle_time"]
+
+    def start_slash(self, player):
+        self.state = "slash_warning"
+        self.state_timer = self.data["slash_warning"]
+
+        self.facing = -1 if player.rect.centerx < self.rect.centerx else 1
+
+        self.slash_projectiles = []
+        self.slash_points = []
+
+        start_x = self.rect.centerx
+        start_y = self.rect.centery
+
+        target_x = player.rect.centerx
+        target_y = player.rect.centery
+
+        distance_x = target_x - start_x
+        distance_y = target_y - start_y
+
+        for i in range(21):
+            t = i / 20
+
+            x = start_x + distance_x * t
+            y = start_y + distance_y * t - 120 * math.sin(math.pi * t)
+
+            self.slash_points.append((x, y))
+
+        self.slash_progress = 0
+        self.slash_hit = False
 
     def take_damage(self, amount):
         if self.state in ("dormant", "dead") or amount <= 0:
@@ -155,10 +366,34 @@ class Boss:
             self.state_timer = settings.boss_defeat_time
 
     def hurts_player(self):
+
+        if self.boss_id == "boss_3":
+            return self.state in ("idle", "lunge")
+        
+        if "slash_speed" in self.data:
+            return self.state == "idle"
+
         return self.state in (
             "idle",
             "telegraph",
             "charge"
+        )
+
+    def draw_slash_path(self, screen, camera):
+        if len(self.slash_points) < 2:
+            return
+
+        screen_points = []
+
+        for point in self.slash_points:
+            screen_point = camera.world_to_screen(point)
+            screen_points.append(
+                (round(screen_point.x), round(screen_point.y))
+            )
+
+        pygame.draw.lines(
+            screen, (255, 220, 80),
+            False, screen_points, 4
         )
 
     def draw(self, screen, camera):
@@ -176,6 +411,32 @@ class Boss:
 
             if int(elapsed / 0.1) % 2 == 0:
                 draw_color = (255, 80, 80)
+
+        if self.state == "gravity_warning":
+            warning_font = pygame.font.Font(None, 36)
+
+            warning_text = warning_font.render(
+                "Gravity Shift!", True, (255, 255, 0)
+            )
+
+            warning_pos = camera.world_to_screen(
+                (self.rect.centerx, self.rect.top - 40)
+            )
+
+            screen.blit(
+                warning_text,
+                (round(warning_pos.x), round(warning_pos.y))
+            )  
+
+        if self.state == "lunge_warning":
+            pygame.draw.circle(
+                screen, (255, 100, 100),
+                (
+                    round(self.rect.centerx - camera.x),
+                    round(self.rect.centery - camera.y)
+                ),
+                45, 3
+            )
 
         if self.state == "dead":
             progress = (
@@ -246,3 +507,20 @@ class Boss:
                 (screen_rect.centerx - warning.get_width() // 2,
                  screen_rect.top - 55)
             )
+
+        if self.state == "slash_warning":
+            self.draw_slash_path(screen, camera)
+
+            font = pygame.font.Font(None, 64)
+            warning = font.render("!", True, (255, 220, 80))
+
+            screen.blit(
+                warning,
+                (
+                    screen_rect.centerx - warning.get_width() // 2,
+                    screen_rect.top - 55
+                )
+            ) 
+
+        if self.state == "slash":
+            self.draw_slash_path(screen, camera)

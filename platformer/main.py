@@ -6,6 +6,7 @@ from tilemap import Tilemap
 from player import Player
 from camera import Camera
 from coin_manager import CoinManager
+from enemy_manager import EnemyManager
 from ui import GameUI
 
 from session import Session
@@ -21,14 +22,69 @@ from projectile_manager import ProjectileManager
 from checkpoint_manager import CheckpointManager
 from level_complete_scene import LevelCompleteScene
 from boss_room import BossRoom
+from stage_manager import StageManager
+from stage_select_scene import StageSelectScene
+from save_manager import SaveManager
+from boss_data import BOSSES
 
+class Fade:
+    def __init__(self, screen):
+        self.screen = screen
 
+        self.surface = pygame.Surface(screen.get_size())
+        self.surface.fill((0, 0, 0))
+
+        self.alpha = 0 
+        self.active = False
+        self.fading_out = False
+
+        self.timer = 0
+        self.callback = None
+
+    def start(self, callback):
+        if self.active:
+            return
+
+        self.active = True
+        self.fading_out = True
+
+        self.alpha = 0
+        self.timer = 0
+        self.callback = callback
+
+    def update(self, dt):
+        if not self.active:
+            return
+
+        self.timer += dt
+
+        progress = min(self.timer / settings.fade_time, 1)
+
+        if self.fading_out:
+            self.alpha = int(255 * progress)
+
+            if progress >= 1:
+                if self.callback:
+                    self.callback()
+
+                self.callback = None
+                self.fading_out = False
+                self.timer = 0
+        else:
+            self.alpha = int(255 * (1 - progress))
+
+            if progress >= 1:
+                self.alpha = 0
+                self.active = False
+
+    def draw(self, screen):
+        if not self.active:
+            return
+
+        self.surface.set_alpha(self.alpha)
+        screen.blit(self.surface, (0, 0))
+ 
 class Game:
-
-    LEVELS = [
-        ("test_level.txt", "boss_1")
-    ]
-
     def __init__(self):
         pygame.init()
 
@@ -38,12 +94,15 @@ class Game:
         pygame.display.set_caption("DARWIN'S PLATFORMER")
 
         self.clock = pygame.time.Clock()
+        self.fade = Fade(self.screen)
+
+        self.stage_intro_active = False
+        self.stage_intro_timer = 0
 
         self.running = True
         self.show_debug = False
 
         self.base_path = Path(__file__).resolve().parent
-        self.level_index = 0
 
         self.background_color = (110, 190, 235)
         self.ui = GameUI()
@@ -52,6 +111,9 @@ class Game:
         self.session = Session()
         self.game_state = GameState()
         self.scene_manager = SceneManager()
+        self.stage_manager = StageManager()
+        self.save_manager = SaveManager()
+        self.save_manager.load_game(self.stage_manager)
 
         self.menu_scene = MenuScene(self)
         self.gameplay_scene = GameplayScene(self)
@@ -64,6 +126,7 @@ class Game:
         self.scene_manager.add_scene("pause", self.pause_scene)
         self.scene_manager.add_scene("game_over", self.game_over_scene)
         self.scene_manager.add_scene("level_complete", self.level_complete_scene)
+        self.scene_manager.add_scene("stage_select", StageSelectScene(self))
 
         self.restart_level()
 
@@ -73,7 +136,9 @@ class Game:
     def restart_level(self):
         self.tilemap = Tilemap()
 
-        level_file, self.boss_id = self.LEVELS[self.level_index]
+        stage = self.stage_manager.get_current_stage()
+        level_file = stage["level_file"]
+        self.boss_id = stage["boss_id"]
 
         self.level_path = (
             self.base_path / "levels" / level_file
@@ -83,6 +148,7 @@ class Game:
 
         self.player = Player(self.tilemap.spawn_point)
         self.coin_manager = CoinManager(self.tilemap)
+        self.enemy_manager = EnemyManager(self.tilemap)
         self.checkpoint_manager = CheckpointManager(self.tilemap)
         self.projectile_manager = ProjectileManager()
 
@@ -173,14 +239,36 @@ class Game:
 
     def debug_next_level(self):
         # Cycle through the boss test levels.
-        self.level_index = (
-            self.level_index + 1
-        ) % len(self.LEVELS)
+        next_stage = (
+            self.stage_manager.current_stage + 1
+        ) % len(self.stage_manager.stages)
+
+        self.stage_manager.current_stage = next_stage
+        
+        self.restart_level()
+        self.change_scene("gameplay")
+
+    def start_stage(self, stage_id):
+        for index, stage in enumerate(self.stage_manager.stages):
+            if stage["id"] == stage_id:
+
+                if not self.stage_manager.is_unlocked(stage_id):
+                    return
+
+                self.fade.start(
+                    lambda: self.load_stage(index)
+                )
+                return
+
+    def load_stage(self, index):
+        self.stage_manager.current_stage = index
 
         self.restart_level()
         self.change_scene("gameplay")
 
-
+        self.stage_intro_active = True
+        self.stage_intro_timer = settings.stage_intro_time
+    
     def change_scene(self, scene_name):
         self.scene_manager.change_scene(scene_name)
 
@@ -201,7 +289,18 @@ class Game:
         for event in events:
             if event.type == pygame.QUIT:
                 self.running = False
+            if self.fade.active:
+                return
 
+            if self.stage_intro_active:
+                if event.type == pygame.KEYDOWN:
+                    if event.key in (
+                        pygame.K_RETURN, pygame.K_SPACE
+                    ):
+                        self.stage_intro_active = False
+
+                return
+            
             elif event.type == pygame.KEYDOWN:
 
                 if event.key == pygame.K_ESCAPE:
@@ -261,6 +360,17 @@ class Game:
     def update(self, dt):
         dt = min(dt, 1 / 30)
 
+        if self.fade.active:
+            self.fade.update(dt)
+            return
+
+        if self.stage_intro_active:
+            self.stage_intro_active -= dt
+
+            if self.stage_intro_timer <= 0:
+                self.stage_intro_active = False
+
+            return
         self.session.update(dt)
         self.scene_manager.update(dt)
 
@@ -293,6 +403,69 @@ class Game:
                 image, (20, 110 + index * 24)
             )
 
+    def draw_stage_intro(self):
+        stage = self.stage_manager.get_current_stage()
+
+        boss = BOSSES.get(self.boss_id, {})
+        boss_label = boss.get("label", "Unknown boss")
+
+        gravity = self.player.gravity_scale
+        planet = self.player.planet_name
+
+        overlay = pygame.Surface(
+            (settings.screen_width, settings.screen_height)
+        )
+        overlay.set_alpha(190)
+        overlay.fill((10, 15, 30))
+
+        self.screen.blit(overlay, (0, 0))
+
+        title_font = pygame.font.Font(None, 76)
+        info_font = pygame.font.Font(None, 42)
+        small_font = pygame.font.Font(None, 30)
+
+        title = title_font.render(
+            stage["name"].upper(),
+            True, (255, 255 ,255)
+        )
+
+        boss_text = info_font.render(
+            boss_label, True, (255, 190, 180)
+        )
+
+        gravity_text = info_font.render(
+            f"{gravity:.1f}x GRAVITY - {planet}",
+            True, (120, 210, 255)
+        )
+
+        skip_text = small_font.render(
+            "ENTER / SPACE - SKIP",
+            True, (190, 190, 190)
+        )
+
+        center_x = settings.screen_width // 2
+        center_y = settings.screen_height // 2
+
+        self.screen.blit(
+            title, title.get_rect(center=(center_x, center_y - 110))
+        )
+
+        self.screen.blit(
+            boss_text,
+            boss_text.get_rect(center=(center_x, center_y))
+        )
+
+        self.screen.blit(
+            gravity_text,
+            gravity_text.get_rect(center=(center_x, center_y + 65))
+        )
+
+        self.screen.blit(
+            skip_text,
+            skip_text.get_rect(center=(center_x, center_y + 160))
+        )
+
+
     def draw(self):
         self.screen.fill(self.background_color)
 
@@ -304,6 +477,11 @@ class Game:
 
             if self.show_debug:
                 self.hud.draw_debug(self.screen,self)
+
+        if self.stage_intro_active:
+            self.draw_stage_intro()
+            
+        self.fade.draw(self.screen)
 
         pygame.display.flip()
 

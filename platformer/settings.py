@@ -4,6 +4,8 @@ screen_width = 1280
 screen_height = 900
 
 fps = 60
+fade_time = 0.50
+stage_intro_time = 2
 
 tile = 64 #tile pixels
 
@@ -47,6 +49,16 @@ coin_score = 10
 stomp_score = 100
 shot_kill_score = 50
 
+#other enemy stats
+enemy_width = 52
+enemy_height = 52
+enemy_speed = 90
+enemy_active_margin = 400
+stomp_bounce = 650
+stomp_bounce_held = 900
+stomp_forgiveness = 16
+enemy_squash_time = 0.25
+
 max_lives = 3
 invincible_time = 1.5
 
@@ -83,3 +95,10 @@ boss_defeat_time = 1.5
 
 # Debug boss testing
 debug_keys = True
+
+#rankings
+rank_s_coin_ratio = 0.90
+rank_a_time_ratio = 1.25
+rank_a_coin_ratio = 0.75
+rank_b_time_ratio = 1.50
+rank_b_coin_ratio = 0.50

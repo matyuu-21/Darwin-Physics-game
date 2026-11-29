@@ -27,22 +27,67 @@ class GameplayScene(Scene):
 
         if not game.game_state.is_playing():
             return
-
+        
         game.session.elapsed_time += dt
 
         game.player.update(
-            dt, pygame.key.get_pressed(),
-            game.tilemap
+            dt, pygame.key.get_pressed(), game.tilemap
         )
+
+        game.enemy_manager.update(
+            dt, game.tilemap, game.player
+        )
+
+        for enemy in game.enemy_manager.enemies:
+            if enemy.state != "walking":
+                continue
+
+            if not game.player.rect.colliderect(enemy.rect):
+                continue
+
+            stomped = (
+                game.player.vel.y > 0
+                and game.player.prev_bottom
+                <= enemy.rect.top + settings.stomp_forgiveness
+            )
+
+            if stomped:
+                enemy.squash()
+                game.session.add_score(settings.stomp_score)
+
+                keys = pygame.key.get_pressed()
+                jump_held = (
+                    keys[pygame.K_SPACE]
+                    or keys[pygame.K_UP]
+                )
+
+                if jump_held:
+                    game.player.vel.y = -settings.stomp_bounce_held
+                else:
+                    game.player.vel.y = -settings.stomp_bounce
+
+                game.player.on_ground = False
+            else:
+                game.player.take_hit(enemy.rect.centerx)
+
+        for enemy in game.enemy_manager.enemies:
+            if enemy.state != "walking":
+                continue
+
+            damage = game.projectile_manager.check_hit(
+                enemy.rect
+            )
+
+            if damage > 0:
+                enemy.squash()
+                game.session.add_score(
+                    settings.shot_kill_score
+                )
 
         game.checkpoint_manager.update(game.player)
 
         if game.player.fell_out:
             game.player.lives -= 1
-
-            game.player.respawn(
-                game.checkpoint_manager.respawn_point()
-            )
 
             game.player.fell_out = False
             game.player.invincible_timer = settings.invincible_time
@@ -80,6 +125,10 @@ class GameplayScene(Scene):
                 continue
 
             if game.player.rect.colliderect(goal_rect):
+                game.stage_manager.unlock_next_stage()
+                game.level_complete_scene.calculate_rank()
+                game.save_manager.save_game(game.stage_manager)
+
                 game.change_scene("level_complete")
                 return
 
@@ -91,6 +140,7 @@ class GameplayScene(Scene):
         game.tilemap.draw(screen, game.camera)
         game.checkpoint_manager.draw(screen, game.camera)
         game.coin_manager.draw(screen, game.camera)
+        game.enemy_manager.draw(screen, game.camera)
 
         if game.boss_room is not None:
             game.boss_room.draw(screen, game.camera)

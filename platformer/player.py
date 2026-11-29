@@ -27,6 +27,9 @@ class Player:
         self.invincible_timer = 0
         self.fell_out = False
 
+        self.on_ground = False
+        self.prev_bottom = self.rect.bottom
+
     def set_planet(self, name):
         name = name.upper()
 
@@ -104,6 +107,8 @@ class Player:
         return current
 
     def update(self, dt, keys, tilemap):
+        self.prev_bottom = self.rect.bottom
+        
         self.invincible_timer = max(0, self.invincible_timer - dt)
         dt = min(dt, 1 / 30)
 

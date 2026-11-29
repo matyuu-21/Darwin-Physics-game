@@ -8,6 +8,7 @@ class BossRoom:
     def __init__(self, boss_id, tilemap):
         self.boss_id = boss_id
         self.tilemap = tilemap
+        self.original_planet = None
 
         # Create the boss at the X marker in the level.
         self.boss = Boss(
@@ -20,9 +21,14 @@ class BossRoom:
         self.state = "waiting"
         self.state_timer = 0
 
+        self.intro_alpha = 0
+        self.intro_font = pygame.font.Font(None, 42)
+        self.intro_small_font = pygame.font.Font(None, 30)
+
         # Message shown after defeating the boss.
         self.popup_timer = 0
         self.popup_text = ""
+        self.defeat_line = ""
 
     def update(
         self,
@@ -45,8 +51,10 @@ class BossRoom:
             )
 
             if player.rect.centerx > trigger_x:
+                self.original_planet = player.planet_name
                 self.state = "intro"
                 self.state_timer = settings.boss_intro_time
+                self.intro_alpha = 0
 
                 # Close the entrance behind the player.
                 tilemap.close_gate()
@@ -70,6 +78,7 @@ class BossRoom:
             self.boss.update(dt, player, tilemap)
 
             self.state_timer -= dt
+            self.intro_alpha = min(255, self.intro_alpha + 600 * dt)
 
             if self.state_timer <= 0:
                 self.boss.wake_up()
@@ -97,13 +106,17 @@ class BossRoom:
             if self.boss.finished:
                 self.state = "cleared"
 
+                if self.original_planet is not None:
+                    player.set_planet(self.original_planet)
+
                 tilemap.open_gate()
                 tilemap.boss_room_cleared = True
 
                 session.add_score(settings.boss_score)
 
                 self.popup_text = "BOSS DEFEATED"
-                self.popup_timer = 2.0
+                self.defeat_line = self.boss.data["defeat"]
+                self.popup_timer = 3.5
 
             return
 
@@ -112,6 +125,7 @@ class BossRoom:
 
     def draw(self, screen, camera):
         self.boss.draw(screen, camera)
+        self.draw_intro(screen)
 
         # Show the victory message near the top of the screen.
         if self.popup_timer > 0:
@@ -130,6 +144,70 @@ class BossRoom:
                 )
             )
 
+            dialogue_font = pygame.font.Font(None, 32)
+
+            dialogue_image = dialogue_font.render(
+                self.defeat_line, True, (230, 230, 210)
+            )
+
+            screen.blit(dialogue_image,
+                        (
+                            settings.screen_width // 2 - dialogue_image.get_width() // 2, 155
+                        ))
+
+    def draw_intro(self, screen):
+        if self.state != "intro":
+            return
+
+        panel_width = 760
+        panel_height = 230
+
+        panel_x = (settings.screen_width - panel_width) // 2
+        panel_y = (settings.screen_height - panel_height) // 2
+
+        panel = pygame.Surface(
+            (panel_width, panel_height),
+            pygame.SRCALPHA
+        )
+
+        alpha = int(self.intro_alpha)
+
+        pygame.draw.rect(
+            panel, (25, 35, 32, alpha), (0, 0, panel_width, panel_height)
+        )
+
+        pygame.draw.rect(
+            panel, (190, 190, 170, alpha),
+            (0, 0, panel_width, panel_height), 5
+        )
+
+        label = self.intro_font.render(
+            self.boss.data["label"],
+            True, (240, 240, 220)
+        )
+
+        label.set_alpha(alpha)
+
+        panel.blit(
+            label,
+            (
+                panel_width // 2 - label.get_width() // 2, 45
+            ) 
+        )
+
+        intro = self.intro_small_font.render(
+            self.boss.data["intro"],
+            True, (220, 220, 200)
+        )
+
+        intro.set_alpha(alpha)
+
+        panel.blit(
+            intro, 
+            (panel_width // 2 - intro.get_width() // 2, 125)
+        )
+        screen.blit(panel, (panel_x, panel_y))
+    
     def draw_ui(self, screen):
         # Only show the health bar while the fight is starting
         # or while the boss is still alive.
@@ -210,10 +288,13 @@ class BossRoom:
 
         self.popup_timer = 0
         self.popup_text = ""
+        self.defeat_line = ""
 
         # Reopen the entrance for another attempt.
         self.tilemap.open_gate()
         self.tilemap.boss_room_cleared = False
+
+        self.original_planet = None
 
     def is_started(self):
         return self.state in ("intro", "fight")

@@ -1,0 +1,303 @@
+
+import pygame
+import settings
+from boss import Boss
+
+
+class BossRoom:
+    def __init__(self, boss_id, tilemap):
+        self.boss_id = boss_id
+        self.tilemap = tilemap
+        self.original_planet = None
+
+        # Create the boss at the X marker in the level.
+        self.boss = Boss(
+            boss_id,
+            tilemap.boss_spawn,
+            tilemap
+        )
+
+        # Room states: waiting, intro, fight, cleared
+        self.state = "waiting"
+        self.state_timer = 0
+
+        self.intro_alpha = 0
+        self.intro_font = pygame.font.Font(None, 42)
+        self.intro_small_font = pygame.font.Font(None, 30)
+
+        # Message shown after defeating the boss.
+        self.popup_timer = 0
+        self.popup_text = ""
+        self.defeat_line = ""
+
+    def update(
+        self,
+        dt,
+        player,
+        tilemap,
+        projectile_manager,
+        camera,
+        session
+    ):
+        self.popup_timer = max(0, self.popup_timer - dt)
+
+        # Keep the dormant boss facing the player.
+        if self.state == "waiting":
+            self.boss.update(dt, player, tilemap)
+
+            trigger_x = (
+                tilemap.boss_room_left
+                + settings.boss_trigger_tiles * settings.tile
+            )
+
+            if player.rect.centerx > trigger_x:
+                self.original_planet = player.planet_name
+                self.state = "intro"
+                self.state_timer = settings.boss_intro_time
+                self.intro_alpha = 0
+
+                # Close the entrance behind the player.
+                tilemap.close_gate()
+
+                # Lock the camera around the boss room.
+                room_center = (
+                    tilemap.boss_room_left
+                    + settings.boss_room_columns * settings.tile / 2
+                )
+
+                camera_target = room_center - settings.screen_width / 2
+                camera.lock_to(camera_target)
+
+                # Remove projectiles fired before entering the room.
+                projectile_manager.clear()
+
+            return
+
+        if self.state == "intro":
+            # The boss remains dormant and cannot be damaged yet.
+            self.boss.update(dt, player, tilemap)
+
+            self.state_timer -= dt
+            self.intro_alpha = min(255, self.intro_alpha + 600 * dt)
+
+            if self.state_timer <= 0:
+                self.boss.wake_up()
+                self.state = "fight"
+
+            return
+
+        if self.state == "fight":
+            self.boss.update(dt, player, tilemap)
+
+            # Check whether Darwin's projectiles hit the boss.
+            damage = projectile_manager.check_hit(self.boss.rect)
+
+            if damage > 0:
+                self.boss.take_damage(damage)
+
+            # The boss only hurts Darwin during dangerous states.
+            if (
+                self.boss.hurts_player()
+                and player.rect.colliderect(self.boss.rect)
+            ):
+                player.take_hit(self.boss.rect.centerx)
+
+            # Wait for the boss's defeat animation to finish.
+            if self.boss.finished:
+                self.state = "cleared"
+
+                if self.original_planet is not None:
+                    player.set_planet(self.original_planet)
+
+                tilemap.open_gate()
+                tilemap.boss_room_cleared = True
+
+                session.add_score(settings.boss_score)
+
+                self.popup_text = "BOSS DEFEATED"
+                self.defeat_line = self.boss.data["defeat"]
+                self.popup_timer = 3.5
+
+            return
+
+        if self.state == "cleared":
+            return
+
+    def draw(self, screen, camera):
+        self.boss.draw(screen, camera)
+        self.draw_intro(screen)
+
+        # Show the victory message near the top of the screen.
+        if self.popup_timer > 0:
+            font = pygame.font.Font(None, 56)
+            image = font.render(
+                self.popup_text,
+                True,
+                (255, 230, 100)
+            )
+
+            screen.blit(
+                image,
+                (
+                    settings.screen_width // 2 - image.get_width() // 2,
+                    100
+                )
+            )
+
+            dialogue_font = pygame.font.Font(None, 32)
+
+            dialogue_image = dialogue_font.render(
+                self.defeat_line, True, (230, 230, 210)
+            )
+
+            screen.blit(dialogue_image,
+                        (
+                            settings.screen_width // 2 - dialogue_image.get_width() // 2, 155
+                        ))
+
+    def draw_intro(self, screen):
+        if self.state != "intro":
+            return
+
+        panel_width = 760
+        panel_height = 230
+
+        panel_x = (settings.screen_width - panel_width) // 2
+        panel_y = (settings.screen_height - panel_height) // 2
+
+        panel = pygame.Surface(
+            (panel_width, panel_height),
+            pygame.SRCALPHA
+        )
+
+        alpha = int(self.intro_alpha)
+
+        pygame.draw.rect(
+            panel, (25, 35, 32, alpha), (0, 0, panel_width, panel_height)
+        )
+
+        pygame.draw.rect(
+            panel, (190, 190, 170, alpha),
+            (0, 0, panel_width, panel_height), 5
+        )
+
+        label = self.intro_font.render(
+            self.boss.data["label"],
+            True, (240, 240, 220)
+        )
+
+        label.set_alpha(alpha)
+
+        panel.blit(
+            label,
+            (
+                panel_width // 2 - label.get_width() // 2, 45
+            ) 
+        )
+
+        intro = self.intro_small_font.render(
+            self.boss.data["intro"],
+            True, (220, 220, 200)
+        )
+
+        intro.set_alpha(alpha)
+
+        panel.blit(
+            intro, 
+            (panel_width // 2 - intro.get_width() // 2, 125)
+        )
+        screen.blit(panel, (panel_x, panel_y))
+    
+    def draw_ui(self, screen):
+        # Only show the health bar while the fight is starting
+        # or while the boss is still alive.
+        if self.state not in ("intro", "fight"):
+            return
+
+        bar_width = 500
+        bar_height = 24
+
+        bar_x = (settings.screen_width - bar_width) // 2
+        bar_y = 35
+
+        # Dark background.
+        background_rect = pygame.Rect(
+            bar_x,
+            bar_y,
+            bar_width,
+            bar_height
+        )
+
+        pygame.draw.rect(
+            screen,
+            (35, 35, 35),
+            background_rect
+        )
+
+        # Red health fill.
+        health_ratio = self.boss.health / self.boss.max_health
+        fill_width = int(bar_width * health_ratio)
+
+        fill_rect = pygame.Rect(
+            bar_x,
+            bar_y,
+            fill_width,
+            bar_height
+        )
+
+        pygame.draw.rect(
+            screen,
+            (210, 45, 55),
+            fill_rect
+        )
+
+        # White outline.
+        pygame.draw.rect(
+            screen,
+            (255, 255, 255),
+            background_rect,
+            3
+        )
+
+        # Boss label.
+        font = pygame.font.Font(None, 32)
+        label = font.render(
+            self.boss.data["label"],
+            True,
+            (255, 255, 255)
+        )
+
+        screen.blit(
+            label,
+            (
+                settings.screen_width // 2 - label.get_width() // 2,
+                bar_y + 30
+            )
+        )
+
+    def reset(self):
+        # Recreate the boss with full health.
+        self.boss = Boss(
+            self.boss_id,
+            self.tilemap.boss_spawn,
+            self.tilemap
+        )
+
+        self.state = "waiting"
+        self.state_timer = 0
+
+        self.popup_timer = 0
+        self.popup_text = ""
+        self.defeat_line = ""
+
+        # Reopen the entrance for another attempt.
+        self.tilemap.open_gate()
+        self.tilemap.boss_room_cleared = False
+
+        self.original_planet = None
+
+    def is_started(self):
+        return self.state in ("intro", "fight")
+
+    def is_cleared(self):
+        return self.state == "cleared"

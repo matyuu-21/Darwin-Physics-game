@@ -78,12 +78,24 @@ class GameplayScene(Scene):
         
         game.session.elapsed_time += dt
 
-        game.player.update(
-            dt, pygame.key.get_pressed(), game.tilemap, game.block_manager.blocks
-        )
+        wind_force = 0
 
         if game.effect is not None and not game.in_bonus_room:
             game.effect.update(dt, game)
+
+            wind_force = getattr(
+                game.effect,
+                "current_wind_force",
+                0
+            )
+
+        game.player.update(
+            dt,
+            pygame.key.get_pressed(),
+            game.tilemap,
+            game.block_manager.blocks,
+            wind_force
+        )
 
         if game.blackout_effect is not None and not game.in_bonus_room:
             game.blackout_effect.update(dt, game)
@@ -257,8 +269,6 @@ class GameplayScene(Scene):
         
     def draw(self, screen):
         game = self.game
-
-        game.tilemap.draw(screen, game.camera)
 
         if game.effect is not None and not game.in_bonus_room:
             game.effect.draw_back(screen, game.camera)

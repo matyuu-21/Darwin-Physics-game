@@ -597,36 +597,6 @@ class Game:
 
         pygame.display.flip()
 
-    def draw_foreground_tiles(self, screen, camera):
-        tile_size = settings.tile
-
-        for row in range(self.height):
-            for col in range(self.width):
-                if self.tiles[row][col] != "#":
-                    continue
-
-                tile_rect = pygame.Rect(
-                    col * tile_size,
-                    row * tile_size,
-                    tile_size,
-                    tile_size
-                )
-
-                if self.gate_closed and col == self.boss_room_col:
-                    tile_color = settings.boss_get_color
-                    frame_color = (60, 15, 25)
-                else:
-                    tile_color = (145, 95, 55)
-                    frame_color  = (85, 50, 30)
-
-                pygame.draw.rect(
-                    screen, tile_color, camera.apply(tile_rect)
-                )
-
-                pygame.draw.rect(
-                    screen, frame_color, camera.apply(tile_rect), 2
-                )
-    
     def run(self):
 
         while self.running:

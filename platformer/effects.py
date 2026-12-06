@@ -40,21 +40,35 @@ class Effect:
         self.debris_warning_x = 0
         self.debris_warning_duration = 0.7
 
+        self.current_wind_force = 0
+
         self.config = {
             "draft": {
-                "force": 140,
+                "force": 650,
                 "particle_rate": 0.12,
-                "particle_speed": 100
+                "particle_speed": 100,
+                "warning_duration": 1.0,
+                "gust_duration": 2.0,
+                "interval_min": 4,
+                "interval_max": 6
             },
             "wind": {
-                "force": 420,
-                "particle_rate": 0.08,
-                "particle_speed": 180
+                "force": 1500,
+                "particle_rate": 0.06,
+                "particle_speed": 240,
+                "warning_duration": 0.8,
+                "gust_duration": 2.8,
+                "interval_min": 3.5,
+                "interval_max": 5
             },
             "storm": {
-                "force": 300,
-                "particle_rate": 0.025,
-                "particle_speed": 650
+                "force": 1900,
+                "particle_rate": 0.02,
+                "particle_speed": 650,
+                "warning_duration": 0.65,
+                "gust_duration": 3.2,
+                "interval_min": 3,
+                "interval_max": 4.5
             }
         }
 
@@ -72,8 +86,10 @@ class Effect:
 
         config = self.config[self.effect_type]
 
+        self.current_wind_force = 0
         self.gust_timer -= dt
 
+        # Start a new gust.
         if (
             self.gust_timer <= 0
             and self.gust_warning_timer <= 0
@@ -81,46 +97,50 @@ class Effect:
         ):
             self.gust_direction = random.choice([-1, 1])
             self.gust_force = config["force"]
-            self.gust_warning_timer = self.warning_duration
-            self.gust_timer = random.uniform(3, 6)
 
+            self.gust_warning_timer = config["warning_duration"]
+
+            self.gust_timer = random.uniform(
+                config["interval_min"],
+                config["interval_max"]
+            )
+
+        # Warning before the gust.
         if self.gust_warning_timer > 0:
             self.gust_warning_timer -= dt
 
             if self.gust_warning_timer <= 0:
-                self.gust_duration_timer = 0
-                self.gust_duration_timer = self.gust_duration
+                self.gust_warning_timer = 0
+                self.gust_duration_timer = config["gust_duration"]
 
+        # Apply wind during the gust.
         elif self.gust_duration_timer > 0:
             self.gust_duration_timer -= dt
 
-            player = game.player
-            player.vel.x += (
-                self.gust_direction * self.gust_force * dt
+            self.current_wind_force = (
+                self.gust_direction * self.gust_force
             )
 
-            max_speed = getattr(settings, "max_run", 380)
-
-            player.vel.x = max(-max_speed, min(max_speed, player.vel.x))
-
+        # Create particles.
         self.particle_timer -= dt
 
         if self.particle_timer <= 0:
-                self.particle_timer = config["particle_rate"]
+            self.particle_timer = config["particle_rate"]
+            self.create_particle(config)
 
-                self.create_particle(config)
+        # Move and remove particles.
+        for particle in self.particles[:]:
+            particle["x"] += particle["vx"] * dt
+            particle["y"] += particle["vy"] * dt
 
-        for particle in self.particles:
-                particle["x"] += particle["vx"] * dt
-                particle["y"] += particle["vy"] * dt
-
-        self.particles = [
-                particle for particle in self.particles
-                if particle["y"] < settings.screen_height + 50
-                and particle["x"] > -100
-                and particle["x"] < settings.screen_width + 100
-            ]
-
+            if (
+                particle["x"] < -60
+                or particle["x"] > settings.screen_width + 60
+                or particle["y"] < -60
+                or particle["y"] > settings.screen_height + 60
+            ):
+                self.particles.remove(particle)
+            
     def update_earthquakes(self, dt, game):
         self.quake_timer -= dt
 
@@ -243,24 +263,35 @@ class Effect:
     
     def create_particle(self, config):
         x = random.randint(0, settings.screen_width)
-        y = random.randint(-50, -10)
+        y = random.randint(0, settings.screen_height)
 
         if self.effect_type == "storm":
             particle = {
-                   "x": x,
-                   "y": y,
-                   "vx": -100,
-                   "vy": config["particle_speed"],
-                   "type": "rain"
-              }
-        else:
+                "x": x,
+                "y": random.randint(-50, 0),
+                "vx": self.gust_direction * 180,
+                "vy": config["particle_speed"],
+                "type": "rain"
+            }
+
+        elif self.effect_type == "wind":
             particle = {
                 "x": x,
                 "y": y,
-                "vx": -config["particle_speed"],
-                "vy": random.randint(-20, 20),
-                "type": "leaf"
-            }   
+                "vx": self.gust_direction * config["particle_speed"],
+                "vy": random.randint(-15, 15),
+                "type": "wind"
+            }
+
+        else:
+            particle = {
+            "x": x,
+            "y": y,
+            "vx": self.gust_direction * config["particle_speed"],
+            "vy": random.randint(-35, 35),
+            "type": "leaf"
+        }
+
         self.particles.append(particle)
 
     def draw_back(self, screen, camera):
@@ -282,12 +313,24 @@ class Effect:
                     screen,
                     (130, 190, 230),
                     (x, y),
-                    (x - 5, y + 15), 2
+                    (x - 7, y + 25),
+                    2
                 )
+
+            elif particle["type"] == "wind":
+                pygame.draw.line(
+                    screen,
+                    (210, 225, 235),
+                    (x, y),
+                    (x - self.gust_direction * 30, y),
+                    3
+                )
+
             else:
                 pygame.draw.ellipse(
-                    screen, (190, 170, 90),
-                    (x, y, 9, 5)
+                    screen,
+                    (190, 170, 90),
+                    (x, y, 12, 7)
                 )
 
         for debris in self.debris:

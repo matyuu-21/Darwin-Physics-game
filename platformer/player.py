@@ -120,7 +120,7 @@ class Player:
 
         return current
 
-    def update(self, dt, keys, tilemap, blocks=None):
+    def update(self, dt, keys, tilemap, blocks=None, wind_force=0):
         self.hit_ceiling = False
         self.hit_block = None
         self.prev_bottom = self.rect.bottom
@@ -172,7 +172,9 @@ class Player:
             if self.vel.x * move_direction < 0:
                 acceleration *= settings.turn_boost
 
-            self.vel.x += move_direction * acceleration * dt
+            self.vel.x += (
+                move_direction * acceleration + wind_force
+            ) * dt
 
             run_speed = settings.max_run
 
@@ -194,9 +196,12 @@ class Player:
             else:
                 friction = settings.air_accel
 
+            wind_speed = wind_force * 0.12
+
             self.vel.x = self.move_towards(
                 self.vel.x,
-                0, friction * dt
+                wind_speed,
+                friction * dt
             )
 
         if self.jump_buffer_timer > 0 and self.coyote_timer > 0:

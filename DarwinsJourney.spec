@@ -5,7 +5,7 @@ a = Analysis(
     ['platformer/main.py'],
     pathex=[],
     binaries=[],
-    datas=[('platformer/levels', 'levels')],
+    datas=[('platformer/assets', 'assets'), ('platformer/levels', 'levels')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

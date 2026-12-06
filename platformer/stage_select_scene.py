@@ -8,7 +8,7 @@ class StageSelectScene:
         self.small_font = pygame.font.Font(None, 32)
         self.heading_font = pygame.font.Font(None, 38)
 
-        self.stage.rects = []
+        self.stage_rects = []
         self.selected_index = 0
 
     def handle_events(self, events):
@@ -16,7 +16,7 @@ class StageSelectScene:
             if event.type == pygame.KEYDOWN:
 
                 if event.key == pygame.K_ESCAPE:
-                    self.game_change_scene("menu")
+                    self.game.change_scene("menu")
 
                 elif event.key == pygame.K_LEFT:
                     self.selected_index = max(

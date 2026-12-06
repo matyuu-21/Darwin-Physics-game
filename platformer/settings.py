@@ -109,7 +109,7 @@ boss_hit_flash = 0.12
 boss_defeat_time = 1.5
 
 # Debug boss testing
-debug_keys = True
+debug_keys = False
 
 #rankings
 rank_s_coin_ratio = 0.90

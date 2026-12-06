@@ -82,6 +82,12 @@ class GameplayScene(Scene):
             dt, pygame.key.get_pressed(), game.tilemap, game.block_manager.blocks
         )
 
+        if game.effect is not None and not game.in_bonus_room:
+            game.effect.update(dt, game)
+
+        if game.blackout_effect is not None and not game.in_bonus_room:
+            game.blackout_effect.update(dt, game)
+
         if self.pipe_entry_requested:
             self.pipe_entry_requested = False
 
@@ -253,6 +259,12 @@ class GameplayScene(Scene):
         game = self.game
 
         game.tilemap.draw(screen, game.camera)
+
+        if game.effect is not None and not game.in_bonus_room:
+            game.effect.draw_back(screen, game.camera)
+
+        game.tilemap.draw(screen, game.camera)
+        
         game.block_manager.draw(screen, game.camera)
         game.powerup_manager.draw(screen, game.camera)
         game.checkpoint_manager.draw(screen, game.camera)
@@ -264,6 +276,12 @@ class GameplayScene(Scene):
 
         game.projectile_manager.draw(screen, game.camera)
         game.player.draw(screen, game.camera)
+
+        if game.effect is not None and not game.in_bonus_room:
+            game.effect.draw_front(screen, game.camera)
+
+        if game.blackout_effect is not None and not game.in_bonus_room:
+            game.blackout_effect.draw_front(screen, game.camera)
 
         if self.pipe_entering and self.active_pipe is not None:
             pipe_screen = game.camera.apply(self.active_pipe)

@@ -19,6 +19,7 @@ class StageManager:
                 "par_time": 150,
                 "area": "classrooms",
                 "effect": None,
+                "unlock_after": "classroom_1",
                 "intro_line": "placeholder aswell"
             },
             {
@@ -29,6 +30,7 @@ class StageManager:
                 "par_time": 180,
                 "area": "classrooms",
                 "effect": None,
+                "unlock_after": "classroom_2",
                 "intro_line": "placeholder 3"
             },
             {
@@ -39,6 +41,7 @@ class StageManager:
                 "par_time": 180,
                 "area": "outside",
                 "effect": "draft", #like tamer winds
+                "unlock_after": "classroom_3",
                 "intro_line": "placeholder 4"
             },
             {
@@ -49,6 +52,7 @@ class StageManager:
                 "par_time": 210,
                 "area": "outside",
                 "effect": "wind",
+                "unlock_after": "outside_1",
                 "intro_line": "placeholder 5"
             },
             {
@@ -59,6 +63,7 @@ class StageManager:
                 "par_time": 240,
                 "area": "outside",
                 "effect": "storm",
+                "blackout": True,
                 "unlock_after": "outside_2",
                 "intro_line": "placeholder"
 

@@ -19,6 +19,7 @@ class Tilemap:
         self.checkpoint_rects = []
         self.goal_rects = []
         self.pipe_rects = []
+        self.puddle_rects = []
 
         self.boss_room_col = None
         self.boss_room_left = None
@@ -53,6 +54,7 @@ class Tilemap:
         self.goal_rects = []
         self.checkpoint_rects = []
         self.pipe_rects = []
+        self.puddle_rects = []
 
         self.boss_room_col = None
         self.boss_room_left = None
@@ -100,6 +102,16 @@ class Tilemap:
                     self.hazard_rects.append(spike_rect)
                     self.tiles[row][col] = "."
 
+                elif tile == "w":
+                    puddle_rect = pygame.Rect(
+                        col * settings.tile,
+                        (row + 1) * settings.tile - 12,
+                        settings.tile, 12
+                    )
+
+                    self.puddle_rects.append(puddle_rect)
+                    self.tiles[row][col] = "."
+                    
                 elif tile == "T":
                     pipe_rect = pygame.Rect(
                         col * settings.tile,
@@ -415,7 +427,7 @@ class Tilemap:
                     tile_size
                 )
 
-                if self.gate_closed and col == self.boss_roon_col:
+                if self.gate_closed and col == self.boss_room_col:
                     tile_color = settings.boss_gate_color
                     frame_color = (60, 16, 25)
                 else:

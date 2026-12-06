@@ -146,11 +146,26 @@ class Player:
         if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
             move_direction += 1
 
+        on_puddle = False
+
+        if self.on_ground:
+            for puddle_rect in tilemap.puddle_rects:
+                if (
+                    abs(self.rect.bottom - puddle_rect.top) <= 4
+                    and self.rect.right > puddle_rect.left
+                    and self.rect.left < puddle_rect.right
+                ):
+                    on_puddle = True
+                    break
+
         if move_direction != 0:
             self.facing = move_direction
 
             if self.on_ground:
                 acceleration = settings.ground_accel
+
+                if on_puddle:
+                    acceleration *= 0.45
             else:
                 acceleration = settings.air_accel
 
@@ -170,8 +185,12 @@ class Player:
             )
 
         else:
+
             if self.on_ground:
                 friction = settings.ground_friction
+
+                if on_puddle:
+                    friction *= 0.15
             else:
                 friction = settings.air_accel
 

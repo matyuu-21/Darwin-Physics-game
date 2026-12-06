@@ -28,6 +28,7 @@ from save_manager import SaveManager
 from boss_data import BOSSES
 from block_manager import BlockManager
 from powerup_manager import PowerUpManager
+from effects import Effect
 
 class Fade:
     def __init__(self, screen):
@@ -122,6 +123,8 @@ class Game:
         self.save_manager = SaveManager()
         self.save_manager.load_game(self.stage_manager)
 
+        self.stage_manager.unlocked_stages = list(range(len(self.stage_manager.stages))) # for testing
+
         self.menu_scene = MenuScene(self)
         self.gameplay_scene = GameplayScene(self)
         self.pause_scene = PauseScene(self)
@@ -146,6 +149,20 @@ class Game:
         stage = self.stage_manager.get_current_stage()
         level_file = stage["level_file"]
         self.boss_id = stage["boss_id"]
+
+        effect_type = stage.get("effect")
+
+        if effect_type is None:
+            self.effect = None
+        else:
+            self.effect = Effect(effect_type)
+            self.effect.game = self
+
+        if stage.get("blackout", False):
+            self.blackout_effect = Effect("blackout")
+            self.blackout_effect.game = self
+        else:
+            self.blackout_effect = None
 
         self.level_path = (
             self.base_path / "levels" / level_file
@@ -219,7 +236,7 @@ class Game:
         self.camera.unlock()
         self.projectile_manager.clear()
 
-        self.player.lives = settings.max_livesentering
+        self.player.lives = settings.max_lives
 
         # Find the floor immediately before the boss room.
         floor_col = self.tilemap.boss_room_col - 1

@@ -68,5 +68,46 @@ BOSSES = {
         "lunge_speed": 500,
         "lunge_warning": 0.8,
         "lunge_max_distance": 450,
+    },
+
+        "boss_4": {
+        "base": "boss_1",
+        "label": "The Crosswinds",
+        "intro": "Even the strongest winds cannot be outrun.",
+        "defeat": "The winds... have finally settled.",
+
+        "health": 20,
+        "color": (100, 180, 120),
+        "walk_speed": 115,
+        "charge_speed": 780
+    },
+
+    "boss_5": {
+        "base": "boss_2",
+        "label": "The Faultline",
+        "intro": "The ground beneath you is no longer stable.",
+        "defeat": "The cracks... have stopped spreading.",
+
+        "health": 26,
+        "color": (170, 130, 90),
+        "walk_speed": 115,
+        "slash_speed": 680,
+        "slash_count": 4
+    },
+
+    "boss_6": {
+        "base": "boss_3",
+        "label": "The Tempest",
+        "intro": "The storm has swallowed the city. Can you withstand it?",
+        "defeat": "At last... the sky grows quiet.",
+
+        "health": 32,
+        "color": (80, 100, 160),
+        "walk_speed": 120,
+        "hover_amp": 85,
+        "hover_speed": 3.8,
+        "lunge_speed": 650,
+        "lunge_max_distance": 520
     }
+
 }

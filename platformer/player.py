@@ -120,7 +120,7 @@ class Player:
 
         return current
 
-    def update(self, dt, keys, tilemap, blocks=None):
+    def update(self, dt, keys, tilemap, blocks=None, wind_force=0):
         self.hit_ceiling = False
         self.hit_block = None
         self.prev_bottom = self.rect.bottom
@@ -146,18 +146,35 @@ class Player:
         if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
             move_direction += 1
 
+        on_puddle = False
+
+        if self.on_ground:
+            for puddle_rect in tilemap.puddle_rects:
+                if (
+                    abs(self.rect.bottom - puddle_rect.top) <= 4
+                    and self.rect.right > puddle_rect.left
+                    and self.rect.left < puddle_rect.right
+                ):
+                    on_puddle = True
+                    break
+
         if move_direction != 0:
             self.facing = move_direction
 
             if self.on_ground:
                 acceleration = settings.ground_accel
+
+                if on_puddle:
+                    acceleration *= 0.45
             else:
                 acceleration = settings.air_accel
 
             if self.vel.x * move_direction < 0:
                 acceleration *= settings.turn_boost
 
-            self.vel.x += move_direction * acceleration * dt
+            self.vel.x += (
+                move_direction * acceleration + wind_force
+            ) * dt
 
             run_speed = settings.max_run
 
@@ -170,14 +187,21 @@ class Player:
             )
 
         else:
+
             if self.on_ground:
                 friction = settings.ground_friction
+
+                if on_puddle:
+                    friction *= 0.15
             else:
                 friction = settings.air_accel
 
+            wind_speed = wind_force * 0.12
+
             self.vel.x = self.move_towards(
                 self.vel.x,
-                0, friction * dt
+                wind_speed,
+                friction * dt
             )
 
         if self.jump_buffer_timer > 0 and self.coyote_timer > 0:

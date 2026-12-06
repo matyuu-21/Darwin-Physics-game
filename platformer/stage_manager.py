@@ -6,25 +6,71 @@ class StageManager:
                 "name": "classroom 1",
                 "level_file": "classroom_1.txt",
                 "boss_id": "boss_1",
-                "par_time": 120 #stage timers like mario
+                "par_time": 120, #stage timers like mario
+                "area": "classrooms",
+                "effect": None,
+                "intro_line": "place holder for intro line till i get something fire"
             },
             {
                 "id": "classroom_2",
                 "name": "classroom 2",
                 "level_file": "classroom_2.txt",
                 "boss_id": "boss_2",
-                "par_time": 150
+                "par_time": 150,
+                "area": "classrooms",
+                "effect": None,
+                "unlock_after": "classroom_1",
+                "intro_line": "placeholder aswell"
             },
             {
                 "id": "classroom_3",
                 "name": "classroom 3",
                 "level_file": "classroom_3.txt",
                 "boss_id": "boss_3",
-                "par_time": 180
+                "par_time": 180,
+                "area": "classrooms",
+                "effect": None,
+                "unlock_after": "classroom_2",
+                "intro_line": "placeholder 3"
+            },
+            {
+                "id": "outside_1",
+                "name": "Schoolyard",
+                "level_file": "outside_1.txt",
+                "boss_id": "boss_4",
+                "par_time": 180,
+                "area": "outside",
+                "effect": "draft", #like tamer winds
+                "unlock_after": "classroom_3",
+                "intro_line": "placeholder 4"
+            },
+            {
+                "id": "outside_2",
+                "name": "Highway",
+                "level_file": "outside_2.txt",
+                "boss_id": "boss_5",
+                "par_time": 210,
+                "area": "outside",
+                "effect": "wind",
+                "unlock_after": "outside_1",
+                "intro_line": "placeholder 5"
+            },
+            {
+                "id": "outside_3",
+                "name": "City",
+                "level_file": "outside_3.txt",
+                "boss_id": "boss_6",
+                "par_time": 240,
+                "area": "outside",
+                "effect": "storm",
+                "blackout": True,
+                "unlock_after": "outside_2",
+                "intro_line": "placeholder"
+
             }
         ]
 
-        self.unlocked_stages = [0, 1, 2] #0 only for real tho
+        self.unlocked_stages = [0] #0 only for real tho
         self.completed_stages = []
         self.best_ranks = {}
         self.current_stage = 0
@@ -64,17 +110,20 @@ class StageManager:
 
     def unlock_next_stage(self):
 
+        if self.current_stage < 0 or self.current_stage >= len(self.stages):
+            return False
+
+        completed_id = self.stages[self.current_stage]["id"]
+
         if self.current_stage not in self.completed_stages:
             self.completed_stages.append(self.current_stage)
 
-        next_stage = self.current_stage
+        for index, stage in enumerate(self.stages):
+            if stage.get("unlock_after") == completed_id:
+                if index not in self.unlocked_stages:
+                    self.unlocked_stages.append(index)
 
-        if next_stage < len(self.stages):
-            if next_stage not in self.unlocked_stages:
-                self.unlocked_stages.append(next_stage)
-
-            return True
-        return False
+        return True
 
     def is_completed(self, index):
         return index in self.completed_stages

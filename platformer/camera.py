@@ -1,4 +1,4 @@
-import math, pygame, settings
+import math, pygame, settings, random
 
 class Camera:
     def __init__(self, level_width, level_height):
@@ -12,6 +12,10 @@ class Camera:
         self.screen_height = settings.screen_height
 
         self.locked_x = None
+
+        self.shake_timer = 0
+        self.shake_strength = 0
+        self.shake_offset = pygame.Vector2(0, 0)
 
     def clamp_position(self, x, y):
         max_x = max(0, self.level_width - self.screen_width)
@@ -59,10 +63,28 @@ class Camera:
 
         self.x, self.y = self.clamp_position(self.x, self.y)
 
+        self.shake_offset.update(0, 0)
+
+        if self.shake_timer > 0:
+            self.shake_timer = max(0, self.shake_timer - dt)
+
+            self.shake_offset.x = random.uniform(
+                -self.shake_strength, self.shake_strength
+            )
+            self.shake_offset.y = random.uniform(
+                -self.shake_strength, self.shake_strength
+            )
+        else:
+            self.shake_strength = 0
+
+    def shake(self, duration, strength):
+        self.shake_timer = duration
+        self.shake_strength = strength
+
     def apply(self, rect):
         return rect.move((
-            -round(self.x),
-            -round(self.y)
+            -round(self.x) + round(self.shake_offset.x),
+            -round(self.y) + round(self.shake_offset.y)
         ))
 
     def world_to_screen(self, pos):

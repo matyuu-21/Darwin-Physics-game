@@ -3,7 +3,14 @@ from boss_data import BOSSES
 
 class Boss:
     def __init__(self, boss_id, spawn_point, tilemap):
-        self.data = BOSSES[boss_id]
+        boss_config = BOSSES[boss_id]
+        self.base_boss_id = boss_config.get('base', boss_id)
+
+        self.data = {
+            **BOSSES[self.base_boss_id],
+            **boss_config
+        }
+
         self.boss_id = boss_id
 
         self.pos = pygame.Vector2(0, 0)
@@ -98,10 +105,21 @@ class Boss:
 
         if distance > self.data["stop_distance"]:
             direction = 1 if player.rect.centerx > self.rect.centerx else -1
-            self.rect.x += direction * self.data["walk_speed"] * dt
 
-        self.pos.update(self.rect.topleft)
-        self.facing -1 if player.rect.centerx < self.rect.centerx else 1
+            self.pos.x += direction * self.data["walk_speed"] * dt
+            self.rect.x = round(self.pos.x)
+
+        # Keep the boss inside its arena.
+        if self.rect.left < self.room_left:
+            self.rect.left = self.room_left
+
+        if self.rect.right > self.room_right:
+            self.rect.right = self.room_right
+
+        self.pos.x = float(self.rect.x)
+        self.pos.y = float(self.rect.y)
+
+        self.facing = -1 if player.rect.centerx < self.rect.centerx else 1
 
     def update(self, dt, player, tilemap):
         self.hit_flash_timer = max(
@@ -126,7 +144,7 @@ class Boss:
 
         if self.state == "idle":
 
-            if self.boss_id == "boss_3":
+            if self.base_boss_id == "boss_3":
                 self.move_boss3(dt, player)
 
                 self.state_timer -= dt
@@ -367,7 +385,7 @@ class Boss:
 
     def hurts_player(self):
 
-        if self.boss_id == "boss_3":
+        if self.base_boss_id == "boss_3":
             return self.state in ("idle", "lunge")
         
         if "slash_speed" in self.data:

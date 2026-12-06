@@ -28,6 +28,7 @@ from save_manager import SaveManager
 from boss_data import BOSSES
 from block_manager import BlockManager
 from powerup_manager import PowerUpManager
+from effects import Effect
 
 class Fade:
     def __init__(self, screen):
@@ -98,6 +99,11 @@ class Game:
         self.clock = pygame.time.Clock()
         self.fade = Fade(self.screen)
 
+        self.in_bonus_room = False
+        self.saved_world = None
+        self.bonus_room_timer = 0 
+        self.bonus_return_position = None
+
         self.stage_intro_active = False
         self.stage_intro_timer = 0
 
@@ -116,6 +122,8 @@ class Game:
         self.stage_manager = StageManager()
         self.save_manager = SaveManager()
         self.save_manager.load_game(self.stage_manager)
+
+        self.stage_manager.unlocked_stages = list(range(len(self.stage_manager.stages))) # for testing
 
         self.menu_scene = MenuScene(self)
         self.gameplay_scene = GameplayScene(self)
@@ -141,6 +149,20 @@ class Game:
         stage = self.stage_manager.get_current_stage()
         level_file = stage["level_file"]
         self.boss_id = stage["boss_id"]
+
+        effect_type = stage.get("effect")
+
+        if effect_type is None:
+            self.effect = None
+        else:
+            self.effect = Effect(effect_type)
+            self.effect.game = self
+
+        if stage.get("blackout", False):
+            self.blackout_effect = Effect("blackout")
+            self.blackout_effect.game = self
+        else:
+            self.blackout_effect = None
 
         self.level_path = (
             self.base_path / "levels" / level_file
@@ -274,7 +296,91 @@ class Game:
 
         self.stage_intro_active = True
         self.stage_intro_timer = settings.stage_intro_time
-    
+
+    def enter_bonus_room(self):
+        if self.in_bonus_room:
+            return
+
+        self.fade.start(self.load_bonus_room)
+
+    def load_bonus_room(self):
+        self.saved_world = {
+            "tilemap": self.tilemap,
+            "block_manager": self.block_manager,
+            "powerup_manager": self.powerup_manager,
+            "coin_manager": self.coin_manager,
+            "enemy_manager": self.enemy_manager,
+            "checkpoint_manager": self.checkpoint_manager,
+            "projectile_manager": self.projectile_manager,
+            "camera": self.camera,
+            "boss_room": self.boss_room,
+            "player_Lives": self.player.lives
+        }
+
+        self.tilemap = Tilemap()
+
+        bonus_path = self.base_path / "levels" / "bonus_room.txt"
+        self.tilemap.load(bonus_path)
+
+        self.block_manager = BlockManager(self.tilemap)
+        self.powerup_manager = PowerUpManager()
+        self.coin_manager = CoinManager(self.tilemap)
+        self.enemy_manager = EnemyManager(self.tilemap)
+        self.checkpoint_manager = CheckpointManager(self.tilemap)
+        self.projectile_manager = ProjectileManager()
+
+        self.camera = Camera(
+            self.tilemap.width_px,
+            self.tilemap.height_px
+        )
+
+        self.boss_room = None
+
+        self.player.respawn(self.tilemap.spawn_point)
+        self.player.lives = self.saved_world["player_Lives"]
+        self.player.fell_out = False
+        self.player.invincible_timer = 0
+
+        self.in_bonus_room = True
+        self.bonus_room_timer = settings.bonus_room_time
+
+    def exit_bonus_room(self):
+        if not self.in_bonus_room or self.saved_world is None:
+            return
+
+        self.fade.start(self.restore_original_world)
+
+    def restore_original_world(self):
+        world = self.saved_world
+
+        self.tilemap = world["tilemap"]
+        self.block_manager = world["block_manager"]
+        self.powerup_manager = world["powerup_manager"]
+        self.coin_manager = world["coin_manager"]
+        self.enemy_manager = world["enemy_manager"]
+        self.checkpoint_manager = world["checkpoint_manager"]
+        self.projectile_manager = world["projectile_manager"]
+        self.camera = world["camera"]
+        self.boss_room = world["boss_room"]
+
+        return_position = self.bonus_return_position
+
+        if return_position is None:
+            return_position = self.tilemap.spawn_point
+
+        self.player.respawn(return_position)
+        self.player.fell_out = False
+        self.player.invincible_timer = settings.invincible_time
+
+        self.player.vel.y = -180
+        self.player.on_ground = False
+
+        self.in_bonus_room = False
+        self.bonus_room_timer = 0
+        self.bonus_return_position = None
+        self.saved_world = None
+
+
     def change_scene(self, scene_name):
         self.scene_manager.change_scene(scene_name)
 
@@ -371,7 +477,7 @@ class Game:
             return
 
         if self.stage_intro_active:
-            self.stage_intro_active -= dt
+            self.stage_intro_timer -= dt
 
             if self.stage_intro_timer <= 0:
                 self.stage_intro_active = False

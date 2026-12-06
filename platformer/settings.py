@@ -39,6 +39,9 @@ double_score_time = 10
 rainbow_time = 8
 rainbow_speed_mult = 1.35
 
+bonus_room_time = 20
+bonus_room_fade_time = 0.5
+
 coyote_time = 0.10 #jump time after a ledge
 jump_buffer = 0.12 #remembering jump press
 

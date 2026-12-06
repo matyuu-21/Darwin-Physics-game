@@ -8,10 +8,12 @@ class LevelCompleteScene(Scene):
         self.game = game
         self.rank = None
         self.is_new_rank = False
+        self.is_outside_complete = False
 
     def calculate_rank(self):
         game = self.game
         stage = game.stage_manager.get_current_stage()
+        self.is_outside_complete = stage["id"] == "outside_3"
 
         par_time = stage["par_time"]
         total_coins = len(game.coin_manager.coins)
@@ -52,6 +54,10 @@ class LevelCompleteScene(Scene):
         for event in events:
             if event.type == pygame.KEYDOWN:
                 if event.key in (pygame.K_RETURN, pygame.K_n):
+                    if self.is_outside_complete:
+                        self.game.change_scene("stage_select")
+                        return
+
                     next_stage_id = self.game.stage_manager.next_stage_id()
 
                     if (
@@ -68,7 +74,6 @@ class LevelCompleteScene(Scene):
 
                 elif event.key == pygame.K_m:
                     self.game.change_scene("stage_select")
-
 
     def update(self, dt):
         pass
@@ -125,12 +130,19 @@ class LevelCompleteScene(Scene):
 
         if next_stage is not None:
             next_text = "Enter / N - Next Stage"
+        elif next_stage is not None:
+            next_text = "Enter / N - Next Stage"
         else:
             next_text = "Enter - Classrooms Complete!"
 
         next_option = small_font.render(
             next_text, True, (255, 220, 50)
         )
+
+        if self.is_outside_complete:
+            next_option = small_font.render(
+                next_text, True, (120, 210, 255)
+            )
 
         restart = small_font.render("R - Play Again", True, (200, 200, 200))
         menu = small_font.render("M - Main Menu", True, (200, 200, 200))

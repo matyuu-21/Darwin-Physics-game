@@ -18,6 +18,7 @@ class Tilemap:
         self.hazard_rects = []
         self.checkpoint_rects = []
         self.goal_rects = []
+        self.pipe_rects = []
 
         self.boss_room_col = None
         self.boss_room_left = None
@@ -51,6 +52,7 @@ class Tilemap:
         self.hazard_rects = []
         self.goal_rects = []
         self.checkpoint_rects = []
+        self.pipe_rects = []
 
         self.boss_room_col = None
         self.boss_room_left = None
@@ -98,6 +100,17 @@ class Tilemap:
                     self.hazard_rects.append(spike_rect)
                     self.tiles[row][col] = "."
 
+                elif tile == "T":
+                    pipe_rect = pygame.Rect(
+                        col * settings.tile,
+                        (row + 1) * settings.tile - settings.tile * 2,
+                        settings.tile,
+                        settings.tile * 2
+                    )
+
+                    self.pipe_rects.append(pipe_rect)
+                    self.tiles[row][col] = "."
+                
                 elif tile == "K":
                     checkpoint_rect = pygame.Rect(
                         col * settings.tile
@@ -248,6 +261,10 @@ class Tilemap:
                     )
                     solid_tiles.append(tile_rect)
 
+        for pipe_rect in self.pipe_rects:
+            if rect.colliderect(pipe_rect):
+                solid_tiles.append(pipe_rect)
+
         return solid_tiles
 
     def draw(self, screen, camera):
@@ -297,6 +314,7 @@ class Tilemap:
                     )
         self.draw_hazards(screen, camera)
         self.draw_goals(screen, camera)
+        self.draw_pipes(screen, camera)
 
     def draw_hazards(self, screen, camera):
         for hazard_rect in self.hazard_rects:
@@ -354,3 +372,60 @@ class Tilemap:
                 (screen_rect.right - 10, screen_rect.centery),
                 4
             )
+
+    def draw_pipes(self, screen, camera):
+        for pipe_rect in self.pipe_rects:
+            screen_rect = camera.apply(pipe_rect)
+
+            pygame.draw.rect(
+                screen, (30, 160, 60), screen_rect
+            )
+
+            pygame.draw.rect(
+                screen, (15, 90, 35), screen_rect, 3
+            )
+
+            rim_rect = pygame.Rect(
+                screen_rect.x - 6,
+                screen_rect.y, 
+                screen_rect.width + 12,
+                16
+            )
+
+            pygame.draw.rect(
+                screen, (50, 200, 80), rim_rect
+            )
+
+            pygame.draw.rect(
+                screen, (15, 90, 35), rim_rect, 3
+            )
+
+    def draw_foreground_tiles(self, screen, camera):
+        tile_size = settings.tile
+
+        for row in range(self.height):
+            for col in range(self.width):
+                if self.tiles[row][col] != "#":
+                    continue
+
+                tile_rect = pygame.Rect(
+                    col * tile_size,
+                    row * tile_size,
+                    tile_size,
+                    tile_size
+                )
+
+                if self.gate_closed and col == self.boss_roon_col:
+                    tile_color = settings.boss_gate_color
+                    frame_color = (60, 16, 25)
+                else:
+                    tile_color = (145, 95, 55)
+                    frame_color = (85, 50, 30)
+
+                pygame.draw.rect(
+                    screen, tile_color, camera.apply(tile_rect)
+                )
+
+                pygame.draw.rect(
+                    screen, frame_color, camera.apply(tile_rect), 2
+                )

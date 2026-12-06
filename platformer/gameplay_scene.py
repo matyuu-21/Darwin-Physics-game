@@ -8,11 +8,24 @@ class GameplayScene(Scene):
     def __init__(self, game):
         self.game = game
 
+        #pipe
+        self.pipe_entry_requested = False
+        self.pipe_entering = False
+        self.pipe_entry_timer = 0
+        self.active_pipe = None
+        self.used_pipes = set()
+        
     def handle_events(self, events):
         if not self.game.game_state.is_playing():
             return
         for event in events:
             self.game.player.handle_event(event)
+
+            if (
+                event.type == pygame.KEYDOWN
+                and event.key == pygame.K_DOWN
+            ):
+                self.pipe_entry_requested = True
 
             if (
                 event.type == pygame.KEYDOWN
@@ -27,12 +40,77 @@ class GameplayScene(Scene):
 
         if not game.game_state.is_playing():
             return
+
+        if game.in_bonus_room:
+            game.bonus_room_timer -= dt
+
+            if game.bonus_room_timer <= 0:
+                game.exit_bonus_room()
+                return
+            
+        if self.pipe_entering:
+            player = game.player
+            self.pipe_entry_timer += dt
+
+            player.vel.x = 0
+            player.vel.y = 0
+
+            player.pos.y += 180 * dt
+            player.rect.y = round(player.pos.y)
+
+            if player.rect.top >= self.active_pipe.bottom:
+                self.pipe_entering = False
+
+                if game.in_bonus_room:
+                    self.active_pipe = None
+                    game.exit_bonus_room()
+                    return
+
+                game.bonus_return_position = (
+                    self.active_pipe.centerx - player.rect.width // 2,
+                    self.active_pipe.top -player.rect.height
+                )
+
+                self.active_pipe = None
+                game.enter_bonus_room()
+            
+            return
         
         game.session.elapsed_time += dt
 
         game.player.update(
             dt, pygame.key.get_pressed(), game.tilemap, game.block_manager.blocks
         )
+
+        if self.pipe_entry_requested:
+            self.pipe_entry_requested = False
+
+            if game.player.on_ground:
+                for pipe_rect in game.tilemap.pipe_rects:
+                    pipe_id = (pipe_rect.x, pipe_rect.y)
+
+                    if pipe_id in self.used_pipes:
+                        continue
+
+                    standing_on_pipe = (
+                        abs(game.player.rect.bottom - pipe_rect.top) <=2
+                        and game.player.rect.left < pipe_rect.right
+                        and game.player.rect.right > pipe_rect.left
+                    )
+
+                    if standing_on_pipe:
+                        self.used_pipes.add(pipe_id)
+                        
+                        self.pipe_entering = True
+                        self.pipe_entry_timer = 0
+                        self.active_pipe = pipe_rect
+
+                        game.player.vel.x = 0
+                        game.player.vel.y = 0
+
+                        game.player.rect.centerx = pipe_rect.centerx
+                        game.player.pos.x = float(game.player.rect.x)
+                        break
 
         game.block_manager.update(dt)
         game.powerup_manager.update(dt)
@@ -186,6 +264,35 @@ class GameplayScene(Scene):
 
         game.projectile_manager.draw(screen, game.camera)
         game.player.draw(screen, game.camera)
+
+        if self.pipe_entering and self.active_pipe is not None:
+            pipe_screen = game.camera.apply(self.active_pipe)
+
+            covered_height = game.player.rect.bottom - self.active_pipe.top
+            covered_height = max(0, covered_height)
+
+            cover_rect = pygame.Rect(
+                pipe_screen.x,
+                pipe_screen.y,
+                pipe_screen.width,
+                covered_height
+            )
+
+            pygame.draw.rect(
+                screen, (30, 160, 60), cover_rect
+            )
+
+            rim_rect = pygame.Rect(
+                pipe_screen.x - 6,
+                pipe_screen.y,
+                pipe_screen.width + 12,
+                16
+            )
+
+            pygame.draw.rect(screen, (20, 110, 40), rim_rect)
+            pygame.draw.rect(screen, (15, 70, 30), rim_rect, 3)
+
+            game.tilemap.draw_foreground_tiles(screen, game.camera)
 
         if game.boss_room is not None:
             game.boss_room.draw_ui(screen)

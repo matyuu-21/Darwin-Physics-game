@@ -98,6 +98,11 @@ class Game:
         self.clock = pygame.time.Clock()
         self.fade = Fade(self.screen)
 
+        self.in_bonus_room = False
+        self.saved_world = None
+        self.bonus_room_timer = 0 
+        self.bonus_return_position = None
+
         self.stage_intro_active = False
         self.stage_intro_timer = 0
 
@@ -214,7 +219,7 @@ class Game:
         self.camera.unlock()
         self.projectile_manager.clear()
 
-        self.player.lives = settings.max_lives
+        self.player.lives = settings.max_livesentering
 
         # Find the floor immediately before the boss room.
         floor_col = self.tilemap.boss_room_col - 1
@@ -274,7 +279,91 @@ class Game:
 
         self.stage_intro_active = True
         self.stage_intro_timer = settings.stage_intro_time
-    
+
+    def enter_bonus_room(self):
+        if self.in_bonus_room:
+            return
+
+        self.fade.start(self.load_bonus_room)
+
+    def load_bonus_room(self):
+        self.saved_world = {
+            "tilemap": self.tilemap,
+            "block_manager": self.block_manager,
+            "powerup_manager": self.powerup_manager,
+            "coin_manager": self.coin_manager,
+            "enemy_manager": self.enemy_manager,
+            "checkpoint_manager": self.checkpoint_manager,
+            "projectile_manager": self.projectile_manager,
+            "camera": self.camera,
+            "boss_room": self.boss_room,
+            "player_Lives": self.player.lives
+        }
+
+        self.tilemap = Tilemap()
+
+        bonus_path = self.base_path / "levels" / "bonus_room.txt"
+        self.tilemap.load(bonus_path)
+
+        self.block_manager = BlockManager(self.tilemap)
+        self.powerup_manager = PowerUpManager()
+        self.coin_manager = CoinManager(self.tilemap)
+        self.enemy_manager = EnemyManager(self.tilemap)
+        self.checkpoint_manager = CheckpointManager(self.tilemap)
+        self.projectile_manager = ProjectileManager()
+
+        self.camera = Camera(
+            self.tilemap.width_px,
+            self.tilemap.height_px
+        )
+
+        self.boss_room = None
+
+        self.player.respawn(self.tilemap.spawn_point)
+        self.player.lives = self.saved_world["player_Lives"]
+        self.player.fell_out = False
+        self.player.invincible_timer = 0
+
+        self.in_bonus_room = True
+        self.bonus_room_timer = settings.bonus_room_time
+
+    def exit_bonus_room(self):
+        if not self.in_bonus_room or self.saved_world is None:
+            return
+
+        self.fade.start(self.restore_original_world)
+
+    def restore_original_world(self):
+        world = self.saved_world
+
+        self.tilemap = world["tilemap"]
+        self.block_manager = world["block_manager"]
+        self.powerup_manager = world["powerup_manager"]
+        self.coin_manager = world["coin_manager"]
+        self.enemy_manager = world["enemy_manager"]
+        self.checkpoint_manager = world["checkpoint_manager"]
+        self.projectile_manager = world["projectile_manager"]
+        self.camera = world["camera"]
+        self.boss_room = world["boss_room"]
+
+        return_position = self.bonus_return_position
+
+        if return_position is None:
+            return_position = self.tilemap.spawn_point
+
+        self.player.respawn(return_position)
+        self.player.fell_out = False
+        self.player.invincible_timer = settings.invincible_time
+
+        self.player.vel.y = -180
+        self.player.on_ground = False
+
+        self.in_bonus_room = False
+        self.bonus_room_timer = 0
+        self.bonus_return_position = None
+        self.saved_world = None
+
+
     def change_scene(self, scene_name):
         self.scene_manager.change_scene(scene_name)
 
@@ -371,7 +460,7 @@ class Game:
             return
 
         if self.stage_intro_active:
-            self.stage_intro_active -= dt
+            self.stage_intro_timer -= dt
 
             if self.stage_intro_timer <= 0:
                 self.stage_intro_active = False
@@ -491,6 +580,36 @@ class Game:
 
         pygame.display.flip()
 
+    def draw_foreground_tiles(self, screen, camera):
+        tile_size = settings.tile
+
+        for row in range(self.height):
+            for col in range(self.width):
+                if self.tiles[row][col] != "#":
+                    continue
+
+                tile_rect = pygame.Rect(
+                    col * tile_size,
+                    row * tile_size,
+                    tile_size,
+                    tile_size
+                )
+
+                if self.gate_closed and col == self.boss_room_col:
+                    tile_color = settings.boss_get_color
+                    frame_color = (60, 15, 25)
+                else:
+                    tile_color = (145, 95, 55)
+                    frame_color  = (85, 50, 30)
+
+                pygame.draw.rect(
+                    screen, tile_color, camera.apply(tile_rect)
+                )
+
+                pygame.draw.rect(
+                    screen, frame_color, camera.apply(tile_rect), 2
+                )
+    
     def run(self):
 
         while self.running:

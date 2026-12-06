@@ -3,7 +3,14 @@ from boss_data import BOSSES
 
 class Boss:
     def __init__(self, boss_id, spawn_point, tilemap):
-        self.data = BOSSES[boss_id]
+        boss_config = BOSSES[boss_id]
+        self.base_boss_id = boss_config.get('base', boss_id)
+
+        self.data = {
+            **BOSSES[self.base_boss_id],
+            **boss_config
+        }
+
         self.boss_id = boss_id
 
         self.pos = pygame.Vector2(0, 0)
@@ -126,7 +133,7 @@ class Boss:
 
         if self.state == "idle":
 
-            if self.boss_id == "boss_3":
+            if self.base_boss_id == "boss_3":
                 self.move_boss3(dt, player)
 
                 self.state_timer -= dt
@@ -367,7 +374,7 @@ class Boss:
 
     def hurts_player(self):
 
-        if self.boss_id == "boss_3":
+        if self.base_boss_id == "boss_3":
             return self.state in ("idle", "lunge")
         
         if "slash_speed" in self.data:

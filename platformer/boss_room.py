@@ -3,7 +3,6 @@ import pygame
 import settings
 from boss import Boss
 
-
 class BossRoom:
     def __init__(self, boss_id, tilemap):
         self.boss_id = boss_id
@@ -90,10 +89,14 @@ class BossRoom:
             self.boss.update(dt, player, tilemap, projectile_manager)
 
             # Check whether Darwin's projectiles hit the boss.
-            damage = projectile_manager.check_hit(self.boss.rect)
+            if (
+                self.boss.boss_id != "boss_4"
+                or self.boss.state == "recover"
+            ):
+                damage = projectile_manager.check_hit(self.boss.rect)
 
-            if damage > 0:
-                self.boss.take_damage(damage)
+                if damage > 0:
+                    self.boss.take_damage(damage)
 
             # The boss only hurts Darwin during dangerous states.
             if (

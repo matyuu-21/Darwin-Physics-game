@@ -99,16 +99,40 @@ BOSSES = {
     },
 
     "boss_5": {
-        "base": "boss_2",
-        "label": "The Faultline",
-        "intro": "The ground beneath you is no longer stable.",
-        "defeat": "The cracks... have stopped spreading.",
+        "label": "THE SLIPSTREAM",
+        "intro": "Momentum is everything, you should try keeping up.",
+        "defeat": "The turbine finally loses its momentum",
 
-        "health": 26,
-        "color": (170, 130, 90),
-        "walk_speed": 115,
-        "slash_speed": 680,
-        "slash_count": 4
+        "health": 28,
+        "width": 150,
+        "height": 150,
+        "color": (75, 155, 195),
+
+        "hover_amp": 20,
+        "hover_speed": 2,
+        "hover_drift": 25,
+
+        "idle_time": 1.2,
+        "recover_time": 2,
+        "recover_damage_mult": 2,
+
+        "slipstream_warning": 1,
+        "slipstream_duration": 2,
+        "slipstream_force": 1100,
+
+        "rotation_warnig": 1.2,
+        "rotation_duration": 1.5,
+        "rotation_damage": 1,
+
+        "rush_warning": 1,
+        "rush_speed": 900,
+        "rush_acceleration": 1400,
+        "rush_max_speed": 1100,
+
+        "deceleration_warning": 0.8,
+        "shockwave_speed": 650,
+        "shockwave_height": 90,
+        "shockwave_damage": 1
     },
 
     "boss_6": {

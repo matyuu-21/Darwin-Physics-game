@@ -61,7 +61,7 @@ class Boss:
         self.hover_base_y = self.rect.y
         self.hover_timer = 0
 
-        self.updraft_x_positions = []
+        self.updraft_columns = []
         self.updraft_cycle = 0
 
     def wake_up(self):
@@ -156,6 +156,10 @@ class Boss:
 
         if self.boss_id == "boss_4":
             self.update_updraft(dt, player, projectile_manager)
+            return
+
+        if self.boss_id == "boss_5":
+            self.update_slipstream(dt, player, tilemap, projectile_manager)
             return
 
         if self.state == "idle":
@@ -354,16 +358,58 @@ class Boss:
                 self.state = "idle"
                 self.state_timer = self.data["idle_time"]
 
+    def take_damage(self, amount):
+        if self.state in ("dormant", "dead") or amount <= 0:
+            return
+
+        if self.boss_id == "boss_4" and self.state != "recover":
+            return
+
+        damage = amount
+
+        if self.state == "recover":
+            damage *= self.data["recover_damage_mult"]
+
+        self.health = max(0, self.health - damage)
+        self.hit_flash_timer = settings.boss_hit_flash
+
+        if self.health <= 0:
+            self.state = "dead"
+            self.state_timer = settings.boss_defeat_time
+    
+    def hurts_player(self):
+        if self.boss_id == "boss_4":
+            return self.state != "recover"
+
+        if self.base_boss_id == "boss_3":
+            return self.state in ("idle", "lunge")
+
+        if "slash_speed" in self.data:
+            return self.state == "idle"
+
+        return self.state in ("idle", "telegraph", "charge")
+    
     def update_updraft(self, dt, player, projectile_manager=None):
+        if self.state == "dead":
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.finished = True
+
+            return
+        
         self.hover_timer += dt
 
+        # Keep the boss floating around its starting position.
         hover_y = (
-            self.hover_base_y + self.data["hover_amp"]
+            self.hover_base_y
+            + self.data["hover_amp"]
             * math.sin(self.hover_timer * self.data["hover_speed"])
         )
 
         hover_x = (
-            self.hover_base_x + self.data["hover_drift"]
+            self.hover_base_x
+            + self.data["hover_drift"]
             * math.sin(self.hover_timer * 1.1)
         )
 
@@ -376,9 +422,10 @@ class Boss:
         self.pos.update(self.rect.topleft)
 
         self.facing = (
-            -1 if player.rect.centerx < self.rec.centerx else 1
+            -1 if player.rect.centerx < self.rect.centerx else 1
         )
 
+        # ATTACK 1: CROSSWIND
         if self.state == "idle":
             self.state_timer -= dt
 
@@ -393,6 +440,15 @@ class Boss:
             return
 
         if self.state == "wind_warning":
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "wind_blast"
+                self.state_timer = self.data["wind_duration"]
+
+            return
+
+        if self.state == "wind_blast":
             player.vel.x += (
                 self.attack_direction * self.data["wind_force"] * dt
             )
@@ -402,14 +458,17 @@ class Boss:
             if projectile_manager is not None:
                 for shot in projectile_manager.shots:
                     if (
-                        shot.alive and shot.rect.right >= self.room_left and shot.rect.left <= self.room_right
+                        shot.alive
+                        and shot.rect.right >= self.room_left
+                        and shot.rect.left <= self.room_right
                     ):
                         shot.vel.x += (
-                            self.attack_direction * self.data["wind_force"] * dt
+                            self.attack_direction
+                            * self.data["wind_force"] * dt
                         )
-                        shot.vel.x = max(
-                            -1200, min(shot.vel.x, 1200)
-                        )
+
+                        shot.vel.x = max(-1200, min(shot.vel.x, 1200))
+
             self.state_timer -= dt
 
             if self.state_timer <= 0:
@@ -425,7 +484,7 @@ class Boss:
                     self.updraft_cycle % len(patterns)
                 ]
 
-                self.upfraft_columns = [
+                self.updraft_columns = [
                     round(self.room_left + room_width * fraction)
                     for fraction in pattern
                 ]
@@ -436,6 +495,7 @@ class Boss:
 
             return
 
+        # ATTACK 2: UPDRAFT
         if self.state == "updraft_warning":
             self.state_timer -= dt
 
@@ -466,6 +526,220 @@ class Boss:
                 self.state = "recover"
                 self.state_timer = self.data["recover_time"]
 
+            return
+
+        # RECOVERY
+        if self.state == "recover":
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "idle"
+                self.state_timer = self.data["idle_time"]
+                self.updraft_columns.clear()
+
+            return
+
+        
+
+    def draw_updraft(self, screen, camera):
+        screen_rect = camera.apply(self.rect)
+        center = screen_rect.center
+
+        if self.state == "dead":
+            duration = max(0.01, settings.boss_defeat_time)
+            progress = 1 - (self.state_timer / duration)
+            progress = max(0, min(1, progress))
+
+            particles = pygame.Surface(
+                screen.get_size(),
+                pygame.SRCALPHA
+            )
+
+            for i in range(24):
+                angle = (math.pi * 2 * i) / 24
+
+                distance = 15 + progress * 100
+
+                x = center[0] + math.cos(angle) * distance
+                y = center[1] + math.sin(angle) * distance
+
+                size = max(1, round  (7 * (1 - progress)))
+                alpha = round(255 * (1 - progress))
+
+                pygame.draw.circle(
+                    particles,
+                    (100, 240, 170, alpha),
+                    (round(x), round(y)),
+                    size
+                )
+
+            screen.blit(particles, (0, 0))
+            return
+
+        if self.state in ("wind_warning", "wind_blast"):
+            left = round(self.room_left - camera.x)
+            right = round(self.room_right - camera.x)
+
+            if self.state == "wind_warning":
+                wind_color = (150, 220, 190)
+                line_width = 2
+            else:
+                wind_color = (100, 255, 200)
+                line_width = 4
+
+            for i in range(7):
+                y = center[1] - 55 + i * 18
+
+                pygame.draw.line(
+                    screen,
+                    wind_color,
+                    (left, y),
+                    (right, y),
+                    line_width
+                )
+
+                arrow_x = right - 20 if self.attack_direction > 0 else left + 20
+
+                arrow_points = [
+                    (arrow_x, y),
+                    (arrow_x - self.attack_direction * 15, y - 9),
+                    (arrow_x - self.attack_direction * 15, y + 9)
+                ]
+
+                pygame.draw.polygon(
+                    screen, wind_color, arrow_points
+                )
+
+        if self.state in ("updraft_warning", "updraft"):
+            half_width = self.data["updraft_width"] // 2
+
+            for column_x in self.updraft_columns:
+                screen_x = round(column_x - camera.x)
+
+                if self.state == "updraft_warning":
+                    color = (180, 220, 180)
+                else:
+                    color = (70, 230, 170)
+
+                pygame.draw.rect(
+                    screen,
+                    color,
+                    (
+                        screen_x - half_width,
+                        0,
+                        self.data["updraft_width"],
+                        screen.get_height()
+                    ),
+                    3
+                )
+
+                if self.state == "updraft":
+                    for i in range(4):
+                        x = screen_x - 35 + i * 23
+
+                        pygame.draw.line(
+                            screen, 
+                            (210, 255, 255),
+                            (x, screen.get_height() - 25),
+                            (x, screen.get_height() - 80),
+                            2
+                        )
+
+        body_color = self.data["color"]
+
+        if self.hit_flash_timer > 0:
+            body_color = (255, 255, 255)
+
+        radius = 43
+
+        pygame.draw.circle(
+            screen, (25, 75, 65), center, 72, 4
+        )
+
+        pygame.draw.circle(
+            screen, (45, 125, 95), center, 63, 3
+        )
+
+        pygame.draw.circle(
+            screen, (100, 210, 155), center, 54, 3
+        )
+
+        pygame.draw.circle(
+            screen, body_color, center, radius
+        )
+
+        pygame.draw.circle(
+            screen, (25, 85, 65), center, radius, 4
+        )
+
+        shade_rect = pygame.Rect(
+            center[0] - 35, center[1] + 5, 70, 30
+        )
+
+        pygame.draw.ellipse(
+            screen, (45, 135, 95), shade_rect
+        )
+
+        pygame.draw.ellipse(
+            screen, (175, 245, 190),
+            (
+                center[0] - 23,
+                center[1] - 32,
+                25, 11
+            )
+        )
+
+        for offset in (-22, 22):
+            pygame.draw.arc(
+                screen, 
+                (195, 255, 215),
+                (
+                    center[0] + offset - 9,
+                    center[1] + 12,
+                    18, 16
+                ),
+                math.pi,
+                math.pi * 2,
+                2
+            )
+
+        eye_y = center[1] - 9
+        eye_spacing = 15
+
+        for eye_offset in (-eye_spacing, eye_spacing):
+            eye_x = center[0] + eye_offset
+
+            pygame.draw.circle(
+                screen, (245, 255, 245),
+                (eye_x, eye_y),
+                9
+            )
+
+            pygame.draw.circle(
+                screen, (20, 45, 35),
+                (
+                    eye_x + self.facing * 3, eye_y
+                ),
+                4
+            )
+
+            if self.state == "recover":
+                pygame.draw.circle(
+                    screen,
+                    (255, 240, 120),
+                    center, 55, 4
+                )
+
+    def update_slipstream(self, dt, player, tilemap, projectile_manager):
+        if self.state == "dead":
+            self.state_timer -= dt
+            if self.state_timer <= 0:
+                self.finished = True
+            return
+
+        if self.state == "dormant":
+            return
+
         if self.state == "recover":
             self.state_timer -= dt
 
@@ -473,139 +747,67 @@ class Boss:
                 self.state = "idle"
                 self.state_timer = self.data["idle_time"]
 
-                self.updraft_columns.clear()
+            return
+
+        if self.state == "idle":
+            self.state_timer -= dt
+
+            self.hover_timer += dt
+            self.rect.y = (
+                self.hover_base_y
+                + math.sin(self.hover_timer * self.data["hover_speed"])
+                * self.data["hover_amp"]
+            )
+
+            if self.state_timer <= 0:
+                self.start_slipstream_attack(player)
 
             return
+
+        if self.state == "slipstream":
+            self.state_timer -= dt
+
+            direction = self.attack_direction
+            force = self.data["slipstream_force"]
+
+            player.vel.x += direction * force * dt
+
+            if self.state_timer <= 0:
+                self.state = "idle"
+                self.state_timer = self.data["idle_time"]
+
+            return
+
+    def start_slipstream_attack(self, player):
+        self.state = "slipstream"
+        self.state_timer = self.data["slipstream_duration"]
+
+        if player.rect.centerx < self.rect.centerx:
+            self.attack_direction = -1
+        else:
+            self.attack_direction = 1
     
     def draw(self, screen, camera):
-        if self.boss_id == "boss_4":
-            self.draw_updraft(screen, camera)
-            return
+            if self.boss_id == "boss_4":
+                self.draw_updraft(screen, camera)
+                return
 
-        screen_rect = camera.apply(self.rect)
+            screen_rect = camera.apply(self.rect)
 
-        draw_color = self.data["color"]
+            color = self.data["color"]
 
-        if self.hit_flash_timer > 0:
-            draw_color = (255, 255, 255)
+            if self.hit_flash_timer > 0:
+                color = (255, 255, 255)
 
-        if self.state == "telegraph":
-            elapsed = (
-                self.data["telegraph_time"] - self.state_timer
+            pygame.draw.ellipse(
+                screen,
+                color,
+                screen_rect
             )
 
-            if int(elapsed / 0.1) % 2 == 0:
-                draw_color = (255, 80, 80)
-
-        if self.state == "gravity_warning":
-            warning_font = pygame.font.Font(None, 36)
-
-            warning_text = warning_font.render(
-                "Gravity Shift!", True, (255, 255, 0)
-            )
-
-            warning_pos = camera.world_to_screen(
-                (self.rect.centerx, self.rect.top - 40)
-            )
-
-            screen.blit(
-                warning_text,
-                (round(warning_pos.x), round(warning_pos.y))
-            )  
-
-        if self.state == "lunge_warning":
-            pygame.draw.circle(
-                screen, (255, 100, 100),
-                (
-                    round(self.rect.centerx - camera.x),
-                    round(self.rect.centery - camera.y)
-                ),
-                45, 3
-            )
-
-        if self.state == "dead":
-            progress = (
-                self.state_timer / settings.boss_defeat_time
-            )
-
-            alpha = max(0, min(255, int(255 * progress)))
-
-            boss_surface = pygame.Surface(
-                self.rect.size,
-                pygame.SRCALPHA
-            )
-
-            pygame.draw.rect(
-                boss_surface,
-                (*draw_color, alpha),
-                boss_surface.get_rect()
-            )
-
-            pygame.draw.rect(
-                boss_surface,
-                (40, 20, 20, alpha),
-                boss_surface.get_rect(),
+            pygame.draw.ellipse(
+                screen,
+                (30, 30, 30),
+                screen_rect,
                 4
             )
-
-            screen.blit(boss_surface, screen_rect)
-            return
-
-        pygame.draw.rect(
-            screen,
-            draw_color,
-            screen_rect
-        )
-
-        pygame.draw.rect(
-            screen,
-            (40, 20, 20),
-            screen_rect,
-            4
-        )
-
-        # Simple eyes show which direction the boss is facing.
-        eye_x = screen_rect.centerx + self.facing * 25
-        eye_y = screen_rect.top + 35
-
-        pygame.draw.circle(
-            screen,
-            (255, 255, 255),
-            (eye_x, eye_y),
-            9
-        )
-
-        pygame.draw.circle(
-            screen,
-            (20, 20, 20),
-            (eye_x, eye_y),
-            4
-        )
-
-        # Show an exclamation mark during the charge warning.
-        if self.state == "telegraph":
-            font = pygame.font.Font(None, 64)
-            warning = font.render("!", True, (255, 40, 40))
-
-            screen.blit(
-                warning,
-                (screen_rect.centerx - warning.get_width() // 2,
-                 screen_rect.top - 55)
-            )
-
-        if self.state == "slash_warning":
-            self.draw_slash_path(screen, camera)
-
-            font = pygame.font.Font(None, 64)
-            warning = font.render("!", True, (255, 220, 80))
-
-            screen.blit(
-                warning,
-                (
-                    screen_rect.centerx - warning.get_width() // 2,
-                    screen_rect.top - 55
-                )
-            ) 
-
-        if self.state == "slash":
-            self.draw_slash_path(screen, camera)

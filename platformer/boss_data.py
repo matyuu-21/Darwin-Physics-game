@@ -71,15 +71,31 @@ BOSSES = {
     },
 
         "boss_4": {
-        "base": "boss_1",
-        "label": "The Crosswinds",
-        "intro": "Even the strongest winds cannot be outrun.",
-        "defeat": "The winds... have finally settled.",
+        "label": "THE UPDRAFT",
+        "intro": "Bends the air around you to its will", #placeholder
+        "defeat": "placeholder",
 
-        "health": 20,
-        "color": (100, 180, 120),
-        "walk_speed": 115,
-        "charge_speed": 780
+        "health": 24,
+        "width": 120,
+        "height": 130,
+        "color": (100, 200, 150),
+
+        "idle_time": 1.5,
+        "recover_time": 1.8,
+        "recover_damage_mult": 2,
+
+        "hover_amp": 45,
+        "hover_speed": 2.5,
+        "hover_drift": 65,
+
+        "wind_warning": 0.9,
+        "wind_duration": 1.6,
+        "wind_force": 1500,
+
+        "updraft_warning": 0.8,
+        "updraft_duration": 1.5,
+        "updraft_width": 160,
+        "updraft_force": 2600 #try 1600
     },
 
     "boss_5": {

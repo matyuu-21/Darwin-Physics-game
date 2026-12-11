@@ -48,9 +48,21 @@ class Boss:
         self.slash_count = 0
         self.slash_projectiles = []
         self.slash_points = []
-        self.slash_projectiles = 0
+        self.slash_progress = 0
         self.slash_hit = False
         self.slash_gap_timer = 0
+
+        #b4
+        self.attack_direction = 1
+        self.attack_x = 0
+        self.attack_timer = 0
+
+        self.hover_base_x = self.rect.x
+        self.hover_base_y = self.rect.y
+        self.hover_timer = 0
+
+        self.updraft_x_positions = []
+        self.updraft_cycle = 0
 
     def wake_up(self):
 
@@ -121,7 +133,7 @@ class Boss:
 
         self.facing = -1 if player.rect.centerx < self.rect.centerx else 1
 
-    def update(self, dt, player, tilemap):
+    def update(self, dt, player, tilemap, projectile_manager=None):
         self.hit_flash_timer = max(
             0, self.hit_flash_timer - dt
         )
@@ -140,6 +152,10 @@ class Boss:
             if self.state_timer <= 0:
                 self.finished = True
 
+            return
+
+        if self.boss_id == "boss_4":
+            self.update_updraft(dt, player, projectile_manager)
             return
 
         if self.state == "idle":
@@ -338,83 +354,134 @@ class Boss:
                 self.state = "idle"
                 self.state_timer = self.data["idle_time"]
 
-    def start_slash(self, player):
-        self.state = "slash_warning"
-        self.state_timer = self.data["slash_warning"]
+    def update_updraft(self, dt, player, projectile_manager=None):
+        self.hover_timer += dt
 
-        self.facing = -1 if player.rect.centerx < self.rect.centerx else 1
-
-        self.slash_projectiles = []
-        self.slash_points = []
-
-        start_x = self.rect.centerx
-        start_y = self.rect.centery
-
-        target_x = player.rect.centerx
-        target_y = player.rect.centery
-
-        distance_x = target_x - start_x
-        distance_y = target_y - start_y
-
-        for i in range(21):
-            t = i / 20
-
-            x = start_x + distance_x * t
-            y = start_y + distance_y * t - 120 * math.sin(math.pi * t)
-
-            self.slash_points.append((x, y))
-
-        self.slash_progress = 0
-        self.slash_hit = False
-
-    def take_damage(self, amount):
-        if self.state in ("dormant", "dead") or amount <= 0:
-            return
-
-        damage = amount
-
-        if self.state == "recover":
-            damage *= self.data["recover_damage_mult"]
-
-        self.health = max(0, self.health - damage)
-        self.hit_flash_timer = settings.boss_hit_flash
-
-        if self.health <= 0:
-            self.state = "dead"
-            self.state_timer = settings.boss_defeat_time
-
-    def hurts_player(self):
-
-        if self.base_boss_id == "boss_3":
-            return self.state in ("idle", "lunge")
-        
-        if "slash_speed" in self.data:
-            return self.state == "idle"
-
-        return self.state in (
-            "idle",
-            "telegraph",
-            "charge"
+        hover_y = (
+            self.hover_base_y + self.data["hover_amp"]
+            * math.sin(self.hover_timer * self.data["hover_speed"])
         )
 
-    def draw_slash_path(self, screen, camera):
-        if len(self.slash_points) < 2:
+        hover_x = (
+            self.hover_base_x + self.data["hover_drift"]
+            * math.sin(self.hover_timer * 1.1)
+        )
+
+        self.rect.x = round(hover_x)
+        self.rect.y = round(hover_y)
+
+        self.rect.left = max(self.room_left, self.rect.left)
+        self.rect.right = min(self.room_right, self.rect.right)
+
+        self.pos.update(self.rect.topleft)
+
+        self.facing = (
+            -1 if player.rect.centerx < self.rec.centerx else 1
+        )
+
+        if self.state == "idle":
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.attack_direction = (
+                    -1 if player.rect.centerx < self.rect.centerx else 1
+                )
+
+                self.state = "wind_warning"
+                self.state_timer = self.data["wind_warning"]
+
             return
 
-        screen_points = []
-
-        for point in self.slash_points:
-            screen_point = camera.world_to_screen(point)
-            screen_points.append(
-                (round(screen_point.x), round(screen_point.y))
+        if self.state == "wind_warning":
+            player.vel.x += (
+                self.attack_direction * self.data["wind_force"] * dt
             )
 
-        pygame.draw.lines(
-            screen, (255, 220, 80),
-            False, screen_points, 4
-        )
+            player.vel.x = max(-850, min(player.vel.x, 850))
 
+            if projectile_manager is not None:
+                for shot in projectile_manager.shots:
+                    if (
+                        shot.alive and shot.rect.right >= self.room_left and shot.rect.left <= self.room_right
+                    ):
+                        shot.vel.x += (
+                            self.attack_direction * self.data["wind_force"] * dt
+                        )
+                        shot.vel.x = max(
+                            -1200, min(shot.vel.x, 1200)
+                        )
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                room_width = self.room_right - self.room_left
+
+                patterns = [
+                    (0.20, 0.50, 0.80),
+                    (0.30, 0.60, 0.90),
+                    (0.10, 0.40, 0.70)
+                ]
+
+                pattern = patterns[
+                    self.updraft_cycle % len(patterns)
+                ]
+
+                self.upfraft_columns = [
+                    round(self.room_left + room_width * fraction)
+                    for fraction in pattern
+                ]
+
+                self.updraft_cycle += 1
+                self.state = "updraft_warning"
+                self.state_timer = self.data["updraft_warning"]
+
+            return
+
+        if self.state == "updraft_warning":
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "updraft"
+                self.state_timer = self.data["updraft_duration"]
+
+            return
+
+        if self.state == "updraft":
+            half_width = self.data["updraft_width"] // 2
+
+            for column_x in self.updraft_columns:
+                if abs(player.rect.centerx - column_x) <= half_width:
+                    player.vel.y -= self.data["updraft_force"] * dt
+                    player.vel.y = max(player.vel.y, -900)
+
+            if projectile_manager is not None:
+                for shot in projectile_manager.shots:
+                    for column_x in self.updraft_columns:
+                        if abs(shot.rect.centerx - column_x) <= half_width:
+                            shot.vel.y -= self.data["updraft_force"] * dt
+                            shot.vel.y = max(shot.vel.y, -900)
+
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "recover"
+                self.state_timer = self.data["recover_time"]
+
+        if self.state == "recover":
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "idle"
+                self.state_timer = self.data["idle_time"]
+
+                self.updraft_columns.clear()
+
+            return
+    
     def draw(self, screen, camera):
+        if self.boss_id == "boss_4":
+            self.draw_updraft(screen, camera)
+            return
+
         screen_rect = camera.apply(self.rect)
 
         draw_color = self.data["color"]

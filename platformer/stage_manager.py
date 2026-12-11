@@ -4,7 +4,7 @@ class StageManager:
             {   
                 "id": "classroom_1",
                 "name": "classroom 1",
-                "level_file": "classroom_1.txt",
+                "level_file": "classrooms/classroom_1.txt",
                 "boss_id": "boss_1",
                 "par_time": 120, #stage timers like mario
                 "area": "classrooms",
@@ -14,7 +14,7 @@ class StageManager:
             {
                 "id": "classroom_2",
                 "name": "classroom 2",
-                "level_file": "classroom_2.txt",
+                "level_file": "classrooms/classroom_2.txt",
                 "boss_id": "boss_2",
                 "par_time": 150,
                 "area": "classrooms",
@@ -25,7 +25,7 @@ class StageManager:
             {
                 "id": "classroom_3",
                 "name": "classroom 3",
-                "level_file": "classroom_3.txt",
+                "level_file": "classrooms/classroom_3.txt",
                 "boss_id": "boss_3",
                 "par_time": 180,
                 "area": "classrooms",
@@ -36,7 +36,7 @@ class StageManager:
             {
                 "id": "outside_1",
                 "name": "Schoolyard",
-                "level_file": "outside_1.txt",
+                "level_file": "outside/outside_1.txt",
                 "boss_id": "boss_4",
                 "par_time": 180,
                 "area": "outside",
@@ -47,7 +47,7 @@ class StageManager:
             {
                 "id": "outside_2",
                 "name": "Highway",
-                "level_file": "outside_2.txt",
+                "level_file": "outside/outside_2.txt",
                 "boss_id": "boss_5",
                 "par_time": 210,
                 "area": "outside",
@@ -58,7 +58,7 @@ class StageManager:
             {
                 "id": "outside_3",
                 "name": "City",
-                "level_file": "outside_3.txt",
+                "level_file": "outside/outside_3.txt",
                 "boss_id": "boss_6",
                 "par_time": 240,
                 "area": "outside",

@@ -43,7 +43,7 @@ class BossRoom:
 
         # Keep the dormant boss facing the player.
         if self.state == "waiting":
-            self.boss.update(dt, player, tilemap)
+            self.boss.update(dt, player, tilemap, projectile_manager)
 
             trigger_x = (
                 tilemap.boss_room_left
@@ -75,7 +75,7 @@ class BossRoom:
 
         if self.state == "intro":
             # The boss remains dormant and cannot be damaged yet.
-            self.boss.update(dt, player, tilemap)
+            self.boss.update(dt, player, tilemap, projectile_manager)
 
             self.state_timer -= dt
             self.intro_alpha = min(255, self.intro_alpha + 600 * dt)
@@ -87,7 +87,7 @@ class BossRoom:
             return
 
         if self.state == "fight":
-            self.boss.update(dt, player, tilemap)
+            self.boss.update(dt, player, tilemap, projectile_manager)
 
             # Check whether Darwin's projectiles hit the boss.
             damage = projectile_manager.check_hit(self.boss.rect)

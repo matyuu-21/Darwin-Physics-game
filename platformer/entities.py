@@ -223,20 +223,20 @@ class Projectile:
         self.width = settings.shot_width
         self.height = settings.shot_height
 
-        if self.direction > 0:
+        if self.direction  > 0:
             start_x = player.rect.right
         else:
             start_x = player.rect.left - self.width
 
         start_y = player.rect.top + 30
-
         self.pos = pygame.Vector2(start_x, start_y)
+
+        self.vel = pygame.Vector2(settings.shot_speed * self.direction, 0)
 
         self.rect = pygame.Rect(
             round(self.pos.x),
             round(self.pos.y),
-            self.width,
-            self.height
+            self.width, self.height
         )
 
         self.age = 0
@@ -244,11 +244,14 @@ class Projectile:
         self.alive = True
 
     def update(self, dt):
-        self.pos.x += (
-            settings.shot_speed * self.direction * dt
+        self.pos.x += self.vel.x * dt
+        self.pos.y += self.vel.y * dt
+
+        self.rect.topleft = (
+            round(self.pos.x),
+            round(self.pos.y)
         )
 
-        self.rect.x = round(self.pos.x)
         self.age += dt
 
     def draw(self, screen, camera):

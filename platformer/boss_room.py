@@ -130,6 +130,9 @@ class BossRoom:
         self.boss.draw(screen, camera)
         self.draw_intro(screen)
 
+        if self.boss.boss_id == "boss_6":
+            self.boss.draw_tempest_overlays(screen, camera)
+
         # Show the victory message near the top of the screen.
         if self.popup_timer > 0:
             font = pygame.font.Font(None, 56)

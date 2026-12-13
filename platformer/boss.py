@@ -1,4 +1,4 @@
-import pygame, settings, math
+import pygame, settings, math, random
 from boss_data import BOSSES
 
 class Boss:
@@ -91,7 +91,22 @@ class Boss:
         self.tempest_move_timer = 0
 
         self.chain_remaining = 0
-        
+
+        self.thunder_wave_rect = pygame.Rect(0, 0, 0, 0)
+        self.thunder_wave_hit = False
+
+        self.surge_direction = 1
+
+        self.wind_timer = 0
+        self.wind_cooldown = 0
+        self.wind_direction = 1
+
+        self.charged_clouds = []
+        self.cloud_spawn_timer = 0
+
+        self.tempest_final_phase = False
+        self.apocalypse_timer = 0
+        self.apocalypse_active = False
 
     def wake_up(self):
 
@@ -602,7 +617,43 @@ class Boss:
 
             return
 
-        
+    def spawn_charged_cloud(self, tilemap):
+        cloud_x = random.randint(
+            self.room_left + 60,
+            self.room_right - 60
+        )
+
+        cloud_y = random.randint(
+            100, max(100, tilemap.height_px - 180)
+        )
+
+        cloud = {
+            "rect": pygame.Rect(cloud_x, cloud_y, 110, 65),
+            "timer": 2.8,
+            "warning": 0.9,
+            "hit": False
+        }
+
+        self.charged_clouds.append(cloud)
+
+    def update_charged_clouds(self, dt, player):
+        for cloud in self.charged_clouds[:]:
+            cloud["timer"] -= dt
+
+            if cloud["timer"] <= 0:
+                self.charged_clouds.remove(cloud)
+                continue
+
+            if cloud["warning"] > 0:
+                cloud["warning"] -= dt
+                continue
+
+            if (
+                not cloud["hit"]
+                and cloud["rect"].colliderect(player.rect)
+            ):
+                player.take_hit(self.rect.centerx)
+                cloud["hit"] = True
 
     def draw_updraft(self, screen, camera):
         screen_rect = camera.apply(self.rect)
@@ -1135,22 +1186,53 @@ class Boss:
             return
 
     def update_tempest(self, dt, player, tilemap):
-        self.hover_timer += dt
+        self.tempest_move_timer -= dt
 
-        hover_x = (
-            self.hover_base_x
-            + math.sin(self.hover_timer * self.data["hover_speed"] * 0.6)
-            * self.data["hover_drift"]
+        if (
+            not self.tempest_final_phase
+            and self.health <= self.max_health * 0.4
+        ):
+            self.tempest_final_phase = True
+
+            self.state = "idle"
+            self.state_timer = 0.4
+
+            self.charged_clouds.clear()
+
+            self.wind_cooldown = 0
+
+        if self.tempest_move_timer <= 0:
+            self.tempest_target_x = random.randint(
+                self.room_left + 30,
+                self.room_right - self.rect.width - 30
+            )
+
+            min_y = 60
+            max_y = max(
+                min_y, 
+                tilemap.height_px - self.rect.height - 100
+            )
+
+            self.tempest_target_y = random.randint(min_y, max_y)
+
+            if self.tempest_final_phase:
+                self.tempest_move_tiner = random.uniform(0.4, 0.8)
+            else:
+                self.tempest_move_timer = random.uniform(0.8, 1.4)
+
+        move_multiplier = 1.7 if self.tempest_final_phase else 1
+
+        move_speed = min(
+            1, 2.5 * move_multiplier * dt
         )
 
-        hover_y = (
-            self.hover_base_y
-            + math.sin(self.hover_timer * self.data["hover_speed"])
-            * self.data["hover_amp"]
+        self.rect.x += round(
+            (self.tempest_target_x - self.rect.x) * move_speed
         )
 
-        self.rect.x = round(hover_x)
-        self.rect.y = round(hover_y)
+        self.rect.y += round(
+            (self.tempest_target_y - self.rect.y) * move_speed
+        )
 
         self.rect.left = max(self.room_left, self.rect.left)
         self.rect.right = min(self.room_right, self.rect.right)
@@ -1161,71 +1243,109 @@ class Boss:
             -1 if player.rect.centerx < self.rect.centerx else 1
         )
 
+        self.update_charged_clouds(dt, player)
+
+        self.cloud_spawn_timer -= dt
+
+        if self.cloud_spawn_timer <= 0:
+            if len(self.charged_clouds) < 3:
+                self.spawn_charged_cloud(tilemap)
+
+            self.cloud_spawn_timer = random.uniform(2.5, 3.5)
+
+        self.wind_cooldown -= dt
+
+        if self.wind_timer > 0:
+            self.wind_timer -= dt
+
+            wind_force = 340 if self.tempest_final_phase else 220
+
+            player.vel.x += self.wind_direction * wind_force * dt
+
+            player.vel.x = max(
+                -settings.max_run,
+                min(settings.max_run, player.vel.x)
+            )
+
+        elif self.wind_cooldown <= 0:
+            if self.tempest_final_phase:
+                self.wind_cooldown = random.uniform(0.8, 1.5)
+            else:
+                self.wind_cooldown = random.uniform(1.5, 2.5)
+
         if self.state == "idle":
             self.state_timer -= dt
 
             if self.state_timer <= 0:
-                self.lightning_x = max(
-                    self.room_left + 40,
-                    min(player.rect.centerx, self.room_right - 40)
-                )
 
-                probe_top = max(0, player.rect.bottom - 1)
-
-                probe = pygame.Rect(
-                    self.lightning_x - 5,
-                    probe_top,
-                    10,
-                    max(1, tilemap.height_px - probe_top)
-                )
-
-                floor_tiles = [
-                    tile for tile in tilemap.get_solid_tiles(probe)
-                    if tile.top >= player.rect.bottom - 1
-                ]
-
-                if floor_tiles:
-                    self.lightning_floor_y = min(
-                        tile.top for tile in floor_tiles
-                    )
+                if self.tempest_final_phase:
+                    attack = random.choice([
+                        "lightning",
+                        "chain",
+                        "pulse",
+                        "surge",
+                        "clouds",
+                        "apocalypse"
+                    ])
                 else:
-                    self.lightning_floor_y = player.rect.bottom
-                
-                self.lightning_rect = pygame.Rect(
-                    self.lightning_x - 38, 
-                    self.lightning_floor_y - 120,
-                    76, 120
-                )
+                    attack = random.choice([
+                        "lightning",
+                        "chain",
+                        "pulse",
+                        "surge",
+                        "clouds"
+                    ])
 
-                self.lightning_hit_player = False
+                if attack == "lightning":
+                    self.chain_remaining = 0
+                    self.start_tempest_lightning(player, tilemap)
 
-                self.state = "lightning_warning"
-                self.state_timer = self.data.get(
-                    "lightning_warning", 1.2
-                )
+                elif attack == "chain":
+                    self.chain_remaining = 2
+                    self.start_tempest_lightning(player, tilemap)
+
+                elif attack == "pulse":
+                    self.state = "thunder_warning"
+                    self.state_timer = 0.9
+
+                    self.thunder_wave_rect = pygame.Rect(
+                        self.room_left,
+                        player.rect.bottom - 35,
+                        0, 35
+                    )
+
+                    self.thunder_wave_hit = False
+
+                elif attack == "surge":
+                    self.state = "surge_warning"
+                    self.state_timer = 0.8
+
+                    self.surge_direction = random.choice([-1, 1])
+
+                elif attack == "clouds":
+                    self.spawn_charged_cloud(tilemap)
+
+                    self.state = "recover"
+                    self.state_timer = self.data["recover_time"]
+
+                elif attack == "apocalypse":
+                    self.chain_remaining = 4
+                    self.start_tempest_light = True
+
+                    self.surge_direction = random.choice([-1, 1])
+
+                    self.start_tempest_lightning(player, tilemap)
+
             return
 
         if self.state == "lightning_warning":
-            self.state_timer -= dt
 
-            if self.state_timer <= 0:
-                self.state = "lightning_strike"
-                self.state_timer = 0.18
-
-                if self.lightning_rect.colliderect(player.rect):
-                    player.take_hit(self.rect.centerx)
-                    self.lightning_hit_player = True
-
-            return
-
-        if self.state == "lightning_strike":
             self.state_timer -= dt
 
             if self.state_timer <= 0:
                 self.state = "lightning_hazard"
-                self.state_timer = self.data.get(
-                    "lightning_hazard_time", 0.8
-                )
+                self.state_timer = self.data["lightning_hazard_time"]
+
             return
 
         if self.state == "lightning_hazard":
@@ -1239,28 +1359,128 @@ class Boss:
             self.state_timer -= dt
 
             if self.state_timer <= 0:
-                self.state = "recover"
-                self.state_timer = self.data["recover_time"]
-            
+
+                if self.chain_remaining > 0:
+                    self.chain_remaining -= 1
+                    self.start_tempest_lightning(player, tilemap)
+
+                elif self.apocalypse_active:
+                    self.apocalypse_active = False
+                    self.state = "surge_warning"
+                    self.state_timer = 1.2
+
+                else:
+                    self.state = "recover"
+                    self.state_timer = self.data["recover_time"]
             return
 
-        if self.state == "recover":
+        if self.state == "thunder_warning":
+
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "thunder_pulse"
+                self.state_timer = 1
+
+            return
+
+        if self.state == "thunder_pulse":
+
+            self.thunder_wave_rect.width += 850 * dt
+
+            if (
+                not self.thunder_wave_hit
+                and self.thunder_wave_rect.colliderect(player.rect)
+            ):
+                player.take_hit(self.rect.centerx)
+                self.thunder_wave_hit = True
+
             self.state_timer -= dt
 
             if self.state_timer <= 0:
                 self.state = "recover"
                 self.state_timer = self.data["recover_time"]
-            
+
             return
-    
+
+        if self.state == "surge_warning":
+
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "storm_surge"
+                self.state_timer = 1.4
+
+            return
+
+        if self.state == "storm_surge":
+            if player.rect.left < self.room_right and player.rect.right > self.room_left:
+
+                player.vel.x += self.surge_diretion * 350 * dt
+
+                player.vel.x = max(
+                    -settings.max_run,
+                    min(settings.max_run, player.vel.x)
+                )
+
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "recover"
+                self.state_timer = self.data["recover_time"]
+
+            return
+
         if self.state == "recover":
             self.state_timer -= dt
 
             if self.state_timer <= 0:
                 self.state = "idle"
-                self.state_timer = self.data["idle_time"]
-            
+                self.state_timer = random.uniform(
+                    0.6,
+                    self.data["idle_time"]
+                )
+
             return
+
+    def start_tempest_lightning(self, player, tilemap):
+
+        self.lightning_x = max(
+            self.room_left + 40,
+            min(player.rect.centerx, self.room_right - 40)
+        )
+
+        probe_top = max(0, player.rect.bottom - 1)
+
+        probe = pygame.Rect(
+            self.lightning_x - 5,
+            probe_top,
+            10,
+            max(1, tilemap.height_px - probe_top)
+        )
+
+        floor_tiles = [
+            tile for tile in tilemap.get_solid_tiles(probe)
+            if tile.top >= player.rect.bottom - 1
+        ]
+
+        if floor_tiles:
+            self.lightning_floor_y = min(
+                tile.top for tile in floor_tiles
+            )
+        else:
+            self.lightning_floor_y = player.rect.bottom
+
+        self.lightning_rect = pygame.Rect(
+            self.lightning_x - 38,
+            self.lightning_floor_y - 120,
+            76, 120
+        )
+
+        self.lightning_hit_player = False
+
+        self.state = "lightning_warning"
+        self.state_timer = self.data["lightning_warning"]
 
     def draw_tempest(self, screen, camera):
         screen_rect = camera.apply(self.rect)
@@ -1276,8 +1496,13 @@ class Boss:
         
         aura_radius = 78 + round(math.sin(t * 3) * 4)
 
+        if self.tempest_final_phase:
+            aura_color = (180, 65, 110)
+        else:
+            aura_color = (65, 95, 170)
+
         pygame.draw.circle(
-            screen, (65, 95, 170), center, aura_radius, 3
+            screen, aura_color, center, aura_radius, 3
         )
 
         pygame.draw.circle(
@@ -1321,15 +1546,15 @@ class Boss:
                 radius
             )
 
-            pygame.draw.ellipse(
+        pygame.draw.ellipse(
                 screen,
                 (25, 30, 65),
                 (cx - 55, cy + 5, 110, 48)
             )
 
-            eye_y = cy - 18
+        eye_y = cy - 18
 
-            for eye_x in (cx - 22, cx + 22):
+        for eye_x in (cx - 22, cx + 22):
                 pygame.draw.ellipse(
                     screen, (100, 190, 255),
                     (eye_x - 10, eye_y - 6, 20, 13)
@@ -1340,23 +1565,23 @@ class Boss:
                     (eye_x, eye_y), 5
                 )
 
-            core_radius = 17 + round(math.sin(t * 5) * 3)
+        core_radius = 17 + round(math.sin(t * 5) * 3)
 
-            pygame.draw.circle(
+        pygame.draw.circle(
                 screen, (70, 140, 255), (cx, cy + 18),
                 core_radius + 9
             )
 
-            pygame.draw.circle(
+        pygame.draw.circle(
                 screen, (180, 225, 255), (cx, cy + 18),
                 core_radius
             )
 
-            pygame.draw.circle(
+        pygame.draw.circle(
                 screen, (255, 255, 255), (cx, cy + 18), 7
             )
 
-            for i in range(6):
+        for i in range(6):
                 angle = t * 2 + i * math.pi / 3
 
                 start_x = cx + math.cos(angle) * 55
@@ -1382,7 +1607,21 @@ class Boss:
                     screen, (220, 245, 255), False, points, 2
                 )
 
-            if self.state == "recover":
+        if self.tempest_final_phase:
+            for i in range(4):
+                angle = t * 4 + i * math.pi / 2
+
+                x = cx + round(math.cos(angle) * 95)
+                y = cy + round(math.sin(angle) * 75)
+
+                pygame.draw.circle(
+                    screen, 
+                    (255, 100, 150),
+                    (x, y),
+                    5
+                )
+
+        if self.state == "recover":
                 pygame.draw.circle(
                     screen, (150, 210, 255),
                     (cx, cy + 18), 32, 4
@@ -1393,7 +1632,7 @@ class Boss:
                     (cx, cy + 18), 39, 2
                 )
             
-            if self.state == "lightning_warning":
+        if self.state == "lightning_warning":
                 marker_x = round(self.lightning_x - camera.x)
                 marker_y = round(self.lightning_floor_y - camera.y)
 
@@ -1422,7 +1661,7 @@ class Boss:
                     2
                 )
 
-            if self.state == "lightning_strike":
+        if self.state == "lightning_strike":
                 marker_x = round(self.lightning_x - camera.x)
                 marker_y = round(self.lightning_floor_y - camera.y)
 
@@ -1451,7 +1690,7 @@ class Boss:
                     5
                 )
             
-            if self.state == "lightning_hazard":
+        if self.state == "lightning_hazard":
                 hazard = self.lightning_rect.move(
                     -camera.x, -camera.y
                 )
@@ -1479,6 +1718,122 @@ class Boss:
                         (x + 8, hazard.top + 5),
                         2
                     )
+
+        if self.state == "thunder_warning":
+            warning_rect = camera.apply(
+                pygame.Rect(
+                    self.room_left,
+                    self.thunder_wave_rect.y,
+                    self.room_right - self.room_left,
+                    35
+                )
+            )
+
+            pygame.draw.rect(
+                screen, (255, 190, 60), warning_rect, 3
+            )
+
+        if self.state == "thunder_pulse":
+            wave_rect = camera.apply(self.thunder_wave_rect)
+
+            pygame.draw.rect(
+                screen, (100, 190, 255), wave_rect
+            )
+
+            pygame.draw.rect(
+                screen, (220, 245, 255), wave_rect, 2
+            )
+
+        if self.state == "surge_warning":
+            font = pygame.font.Font(None, 42)
+
+            if self.apocalypse_active:
+                warning_text = "APOCALYPSE!"
+            else:
+                warning_text = "STORM_SURGE!"
+
+            warning = font.render(
+                warning_text,
+                True,
+                (255, 220, 90)
+            )
+
+            screen.blit(
+                warning,
+                (
+                    settings.screen_width // 2 - warning.get_width() // 2,
+                    220
+                )
+            )
+
+        if self.state == "storm_surge":
+            for i in range(5):
+                y = 300 + i * 55
+
+                if self.surge_direction == 1:
+                    start_x = 80
+                    end_x = 220
+                else:
+                    start_x = settings.screen_width - 80
+                    end_x = settings.screen_width - 220
+
+                pygame.draw.line(
+                    screen,
+                    (120, 190, 255),
+                    (start_x, y),
+                    (end_x, y),
+                    4
+                )
+
+        for cloud in self.charged_clouds:
+            cloud_rect = camera.apply(cloud["rect"])
+
+            if cloud["warning"] > 0:
+                cloud_color = (150, 150, 180)
+            else:
+                cloud_color = (75, 150, 255)
+
+            pygame.draw.ellipse(
+                screen, 
+                (210, 235, 255),
+                cloud_rect,
+                2
+            )
+
+            if cloud["warning"] <= 0:
+                center_x, center_y = cloud_rect.center
+
+                pygame.draw.lines(
+                    screen,
+                    (245, 255, 255),
+                    False,
+                    [
+                        (center_x, center_y - 18),
+                        (center_x - 9, center_y),
+                        (center_x + 5, center_y + 3),
+                        (center_x - 3, center_y + 19)
+                    ],
+                    3
+                )
+
+    def draw_tempest_overlays(self, screen, camera):
+
+        if self.state == "lightning_warning":
+
+            marker_rect = camera.apply(
+                pygame.Rect(
+                    self.lightning_x - 38,
+                    self.lightning_floor_y - 12,
+                    76, 24
+                )
+            )
+            
+            pygame.draw.ellipse(
+                screen,
+                (255, 70, 70),
+                marker_rect,
+                3
+            )
 
     def draw_blades(self, screen, camera):
         for blade in self.blades:

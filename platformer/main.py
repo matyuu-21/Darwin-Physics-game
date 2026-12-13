@@ -123,7 +123,7 @@ class Game:
         self.save_manager = SaveManager()
         self.save_manager.load_game(self.stage_manager)
 
-        self.stage_manager.unlocked_stages = list(range(len(self.stage_manager.stages))) # for testing
+        # self.stage_manager.unlocked_stages = list(range(len(self.stage_manager.stages))) # for testing
 
         self.menu_scene = MenuScene(self)
         self.gameplay_scene = GameplayScene(self)
@@ -203,7 +203,7 @@ class Game:
     
     def retry_boss(self):
         # Restore Darwin's lives.
-        self.player.lives = settings.max_lives
+        self.player.lives = max(3, self.player.lives)
 
         # Respawn at the most recently activated checkpoint.
         self.player.respawn(
@@ -319,7 +319,7 @@ class Game:
 
         self.tilemap = Tilemap()
 
-        bonus_path = self.base_path / "levels" / "bonus_room.txt"
+        bonus_path = self.base_path / "levels" / "bonus" / "bonus_room.txt"
         self.tilemap.load(bonus_path)
 
         self.block_manager = BlockManager(self.tilemap)

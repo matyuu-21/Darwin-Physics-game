@@ -320,7 +320,7 @@ class GameplayScene(Scene):
             pygame.draw.rect(screen, (20, 110, 40), rim_rect)
             pygame.draw.rect(screen, (15, 70, 30), rim_rect, 3)
 
-            game.tilemap.draw_foreground_tiles(screen, game.camera)
+        game.tilemap.draw_foreground_tiles(screen, game.camera)
 
         if game.boss_room is not None:
             game.boss_room.draw_ui(screen)

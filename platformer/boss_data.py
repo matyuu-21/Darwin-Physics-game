@@ -71,43 +71,91 @@ BOSSES = {
     },
 
         "boss_4": {
-        "base": "boss_1",
-        "label": "The Crosswinds",
-        "intro": "Even the strongest winds cannot be outrun.",
-        "defeat": "The winds... have finally settled.",
+        "label": "THE UPDRAFT",
+        "intro": "Bends the air around you to its will", #placeholder
+        "defeat": "placeholder",
 
-        "health": 20,
-        "color": (100, 180, 120),
-        "walk_speed": 115,
-        "charge_speed": 780
+        "health": 24,
+        "width": 120,
+        "height": 130,
+        "color": (100, 200, 150),
+
+        "idle_time": 1.5,
+        "recover_time": 1.8,
+        "recover_damage_mult": 2,
+
+        "hover_amp": 45,
+        "hover_speed": 2.5,
+        "hover_drift": 65,
+
+        "wind_warning": 0.9,
+        "wind_duration": 1.6,
+        "wind_force": 1500,
+
+        "updraft_warning": 0.8,
+        "updraft_duration": 1.5,
+        "updraft_width": 160,
+        "updraft_force": 2600 #try 1600
     },
 
     "boss_5": {
-        "base": "boss_2",
-        "label": "The Faultline",
-        "intro": "The ground beneath you is no longer stable.",
-        "defeat": "The cracks... have stopped spreading.",
+        "label": "THE SLIPSTREAM",
+        "intro": "Momentum is everything, you should try keeping up.",
+        "defeat": "The turbine finally loses its momentum",
 
-        "health": 26,
-        "color": (170, 130, 90),
-        "walk_speed": 115,
-        "slash_speed": 680,
-        "slash_count": 4
+        "health": 28,
+        "width": 150,
+        "height": 150,
+        "color": (75, 155, 195),
+
+        "hover_amp": 20,
+        "hover_speed": 2,
+        "hover_drift": 25,
+
+        "idle_time": 0.65,
+        "recover_time": 1.2,
+        "recover_damage_mult": 2,
+
+        "slipstream_warning": 1,
+        "slipstream_duration": 2,
+        "slipstream_force": 1100,
+
+        "rotation_warning": 0.8,
+        "rotation_duration": 1.8,
+        "rotation_damage": 1,
+
+        "rush_warning": 0.8,
+        "rush_speed": 900,
+        "rush_acceleration": 1800,
+        "rush_max_speed": 1300,
+
+        "deceleration_warning": 0.6,
+        "shockwave_speed": 650,
+        "shockwave_height": 90,
+        "shockwave_damage": 1,
+        "sweep_radius": 125
     },
 
     "boss_6": {
-        "base": "boss_3",
-        "label": "The Tempest",
-        "intro": "The storm has swallowed the city. Can you withstand it?",
-        "defeat": "At last... the sky grows quiet.",
+        "label": "THE TEMPEST", #tuff doe right
+        "intro": "I AMM THE STORM THAT IS APPROACHINGGGGG",
+        "defeat": "placeholder i forgot what vergil said rn",
 
         "health": 32,
-        "color": (80, 100, 160),
-        "walk_speed": 120,
-        "hover_amp": 85,
-        "hover_speed": 3.8,
-        "lunge_speed": 650,
-        "lunge_max_distance": 520
+        "width": 180,
+        "height": 150,
+        "color": (105, 125, 190),
+
+        "hover_amp": 35,
+        "hover_speed": 2.5,
+        "hover_drift": 70,
+
+        "idle_time": 0.9,
+        "recover_time": 1.2,
+        "recover_damage_mult": 2,
+
+        "lightning_warning": 0.8,
+        "lightning_hazard_time": 0.6
     }
 
 }

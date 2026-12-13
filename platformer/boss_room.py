@@ -3,7 +3,6 @@ import pygame
 import settings
 from boss import Boss
 
-
 class BossRoom:
     def __init__(self, boss_id, tilemap):
         self.boss_id = boss_id
@@ -43,7 +42,7 @@ class BossRoom:
 
         # Keep the dormant boss facing the player.
         if self.state == "waiting":
-            self.boss.update(dt, player, tilemap)
+            self.boss.update(dt, player, tilemap, projectile_manager)
 
             trigger_x = (
                 tilemap.boss_room_left
@@ -75,7 +74,7 @@ class BossRoom:
 
         if self.state == "intro":
             # The boss remains dormant and cannot be damaged yet.
-            self.boss.update(dt, player, tilemap)
+            self.boss.update(dt, player, tilemap, projectile_manager)
 
             self.state_timer -= dt
             self.intro_alpha = min(255, self.intro_alpha + 600 * dt)
@@ -87,13 +86,17 @@ class BossRoom:
             return
 
         if self.state == "fight":
-            self.boss.update(dt, player, tilemap)
+            self.boss.update(dt, player, tilemap, projectile_manager)
 
             # Check whether Darwin's projectiles hit the boss.
-            damage = projectile_manager.check_hit(self.boss.rect)
+            if (
+                self.boss.boss_id != "boss_4"
+                or self.boss.state == "recover"
+            ):
+                damage = projectile_manager.check_hit(self.boss.rect)
 
-            if damage > 0:
-                self.boss.take_damage(damage)
+                if damage > 0:
+                    self.boss.take_damage(damage)
 
             # The boss only hurts Darwin during dangerous states.
             if (
@@ -126,6 +129,9 @@ class BossRoom:
     def draw(self, screen, camera):
         self.boss.draw(screen, camera)
         self.draw_intro(screen)
+
+        if self.boss.boss_id == "boss_6":
+            self.boss.draw_tempest_overlays(screen, camera)
 
         # Show the victory message near the top of the screen.
         if self.popup_timer > 0:

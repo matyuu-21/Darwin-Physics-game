@@ -203,7 +203,7 @@ class Game:
     
     def retry_boss(self):
         # Restore Darwin's lives.
-        self.player.lives = settings.max_lives
+        self.player.lives = max(3, self.player.lives)
 
         # Respawn at the most recently activated checkpoint.
         self.player.respawn(

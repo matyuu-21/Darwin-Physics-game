@@ -112,42 +112,50 @@ BOSSES = {
         "hover_speed": 2,
         "hover_drift": 25,
 
-        "idle_time": 1.2,
-        "recover_time": 2,
+        "idle_time": 0.65,
+        "recover_time": 1.2,
         "recover_damage_mult": 2,
 
         "slipstream_warning": 1,
         "slipstream_duration": 2,
         "slipstream_force": 1100,
 
-        "rotation_warnig": 1.2,
-        "rotation_duration": 1.5,
+        "rotation_warning": 0.8,
+        "rotation_duration": 1.8,
         "rotation_damage": 1,
 
-        "rush_warning": 1,
+        "rush_warning": 0.8,
         "rush_speed": 900,
-        "rush_acceleration": 1400,
-        "rush_max_speed": 1100,
+        "rush_acceleration": 1800,
+        "rush_max_speed": 1300,
 
-        "deceleration_warning": 0.8,
+        "deceleration_warning": 0.6,
         "shockwave_speed": 650,
         "shockwave_height": 90,
-        "shockwave_damage": 1
+        "shockwave_damage": 1,
+        "sweep_radius": 125
     },
 
     "boss_6": {
-        "base": "boss_3",
-        "label": "The Tempest",
-        "intro": "The storm has swallowed the city. Can you withstand it?",
-        "defeat": "At last... the sky grows quiet.",
+        "label": "THE TEMPEST", #tuff doe right
+        "intro": "I AMM THE STORM THAT IS APPROACHINGGGGG",
+        "defeat": "placeholder i forgot what vergil said rn",
 
         "health": 32,
-        "color": (80, 100, 160),
-        "walk_speed": 120,
-        "hover_amp": 85,
-        "hover_speed": 3.8,
-        "lunge_speed": 650,
-        "lunge_max_distance": 520
+        "width": 180,
+        "height": 150,
+        "color": (105, 125, 190),
+
+        "hover_amp": 35,
+        "hover_speed": 2.5,
+        "hover_drift": 70,
+
+        "idle_time": 0.9,
+        "recover_time": 1.2,
+        "recover_damage_mult": 2,
+
+        "lightning_warning": 0.8,
+        "lightning_hazard_time": 0.6
     }
 
 }

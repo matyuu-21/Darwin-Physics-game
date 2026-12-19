@@ -56,18 +56,29 @@ BOSSES = {
         "hover_speed": 3,
         "stop_distance": 320,
 
-        "gravity_first": 4,
-        "gravity_every": 5,
-        "gravity_warning": 1,
-        "gravity_planets": ["MOON", "JUPITER"],
+        "phase_two_health": 10,
+        "phase_two_hover_amp": 100,
+        "phase_two_hover_speed": 4.5,
 
-        "idle_time": 1.6,
-        "recover_time": 1.2,
-        "recover_damage_mult": 2,
+        "wave_warning": 1,
+        "wave_speed": 420,
+        "wave_height": 90,
+        "wave_width": 36,
+
+        "asymptote_warning": 1.2,
+        "asymptote_duration": 0.8,
+        "asymptote_count": 3,
+        "asymptote_width": 75,
+
+        "phase_shift_warning": 0.9,
 
         "lunge_speed": 500,
         "lunge_warning": 0.8,
         "lunge_max_distance": 450,
+
+        "idle_time": 1.6,
+        "recover_time": 1.2,
+        "recover_damage_mult": 2
     },
 
         "boss_4": {

@@ -37,12 +37,20 @@ class Boss:
         self.hit_flash_timer = 0
         self.finished = False
 
-        self.gravity_index = 0
+        #boss3
+        self.boss3_phase = 1
+        self.boss3_attack_index = 0
         self.hover_timer = 0
         self.hover_base_y = self.rect.y
         self.lunge_target_x = 0
         self.lunge_distance = 0
         self.lunge_hit = False
+        self.wave_x = 0
+        self.wave_y = 0
+        self.wave_direction = 1
+        self.wave_active = False
+        self.asymptote_zones = []
+        self.asymptote_hit = False
 
         self.slash_timer = 0
         self.slash_count = 0
@@ -217,9 +225,33 @@ class Boss:
 
                 self.state_timer -= dt
                 if self.state_timer <= 0:
-                    self.state = "gravity_warning"
-                    self.state_timer = self.data["gravity_warning"]
+                    attacks = [
+                        "wave_warning",
+                        "asymptote_warning",
+                        "lunge_warning"
+                    ]
+                    
+                    attack = attacks[self.boss3_attack_index]
+                    
+                    self.boss3_attack_index += 1
+                    if self.boss3_attack_index >= len(attacks):
+                        self.boss3_attack_index = 0
+                        
+                    self.state = attack
+                    
+                    if attack == "wave_warning":
+                        self.state_timer = self.data["wave_warning"]
+                    
+                    elif attack == "asymptote_warning":
+                        self.state_timer = self.data["asymptote_warning"]
+                        self.start_asymptote(player)
+                    
+                    elif attack  == "lunge_warning":
+                        self.state_timer = self.data["lunge_warning"]
+                        self.lunge_target_x = player.rect.centerx
+                
                 return
+                    
             
             if player.rect.centerx < self.rect.centerx:
                 self.facing = -1
@@ -398,6 +430,81 @@ class Boss:
 
             return
 
+        if self.state == "wave_warning":
+            self.state_timer -= dt
+            
+            if self.state_timer <= 0:
+                self.wave_active = True
+                self.wave_direction = (
+                    1 if player.rect.centerx > self.rect.centerx else -1
+                )
+                
+                self.wave_x = self.rect.centerx
+                self.wace_y = tilemap.ground_y - self.data["wave_height"]
+                
+                self.state = "wave"
+            
+            return
+        
+        if self.state == "wave":
+            self.wave_x += self.wave_direction * self.data["wave_speed"] * dt
+            
+            wave_rect = pygame.Rect(
+                round(self.wave_x),
+                round(self.wave_y),
+                self.data["wave_width"],
+                self.data["wave_height"]
+            )
+            
+            if wave_rect.colliderect(player.rect):
+                player.take_hit(self.wave_direction)
+            
+            if (
+                self.wave_x < self.room_left - self.data["wave_width"]
+                or self.wave_x > self.room_right
+            ):
+                self.wave_active = False
+                self.state = "recover"
+                self.state_timer = self.data["recover_time"]
+            
+            return
+        
+        if self.state == "asymptote_warning":
+            self.state_timer -= dt
+            
+            if self.state_timer <= 0:
+                for zone in self.asymptote_zones:
+                    zone["active"] = True
+                
+                self.asymptote_hit = False
+                self.state = "asymptote"
+                self.state_timer = self.data["asymptote_duration"]
+            
+            return
+        
+        if self.state == "asymptote":
+            self.state_timer -= dt
+            
+            if not self.asymptote_hit:
+                for zone in self.asymptote_zones:
+                    zone_rect = pygame.Rect(
+                        zone["x"],
+                        self.rect.top - 500,
+                        self.data["asymptote_width"],
+                        1000
+                    )
+                    
+                    if zone_rect.colliderect(player.rect):
+                        player.take_hit(self.rect.centerx)
+                        self.asymptote_hit = True
+                        break
+            
+            if self.state_timer <= 0:
+                self.asymptote_zones = []
+                self.state = "recover"
+                self.state_timer = self.data["recover_time"]
+            
+            return
         
         if self.state == "recover":
             self.state_timer -= dt
@@ -1443,6 +1550,23 @@ class Boss:
 
             return
 
+    def start_asymptote(self, player):
+        self.asymptote_zones = []
+        
+        arena_width = self.room_right - self.room_left
+        zone_count = self.data["asymptote_count"]
+        zone_width = self.data["asymptote_width"]
+        
+        spacing = arena_width / (zone_count + 1)
+        
+        for i in range(zone_count):
+            zone_x = self.room_left + spacing * (i + 1)
+            
+            self.asymptote_zones.append({
+                "x": round(zone_x - zone_width / 2),
+                "active": False
+            })
+            
     def start_tempest_lightning(self, player, tilemap):
 
         self.lightning_x = max(
@@ -1815,7 +1939,28 @@ class Boss:
                     ],
                     3
                 )
-
+    def draw_asymptote(self, screen, camera):
+        for zone in self.asymptote_zones:
+            screen_x = round(zone["x"] - camera.x)
+            
+            zone_rect = pygame.Rect(
+                screen_x,
+                0,
+                self.data[asymptote_width],
+                screen.get_height()
+            )
+            
+            if zone["active"]:
+                pygame.draw.rect(
+                    screen, (180, 60, 220), zone_rect
+                )
+            else:
+                pygame.draw.rect(
+                    screen, 
+                    (180, 100, 220),
+                    zone_rect, 3
+                )
+    
     def draw_tempest_overlays(self, screen, camera):
 
         if self.state == "lightning_warning":
@@ -1834,7 +1979,33 @@ class Boss:
                 marker_rect,
                 3
             )
-
+    def draw_waves(self, screen, camera):
+        if not self.wave_active:
+            return
+        
+        screen_x = round(self.wave_x - camera.x)
+        screen_y = round(self.wave_y - camera.y)
+        
+        wave_rect = pygame.Rect(
+            screen_x,
+            screen_y,
+            self.data["wave_width"],
+            self.data["wave_height"]
+        )
+        
+        pygame.draw.rect(
+            screen, 
+            (180, 80, 240),
+            wave_rect
+        )
+        
+        pygame.draw.rect(
+            screen,
+            (230, 180, 255),
+            wave_rect,
+            3
+        )
+    
     def draw_blades(self, screen, camera):
         for blade in self.blades:
             x = round(blade["x"] - camera.x)
@@ -2054,6 +2225,10 @@ class Boss:
             if self.boss_id == "boss_6":
                 self.draw_tempest(screen, camera)
                 return
+            
+            if self.base_boss_id == "boss_3":
+                self.draw_wave(screen, camera)
+                self.draw_asymptote(screen, camera)
 
             pygame.draw.ellipse(
                 screen,

@@ -64,6 +64,7 @@ BOSSES = {
         "wave_speed": 420,
         "wave_height": 90,
         "wave_width": 36,
+        "wave_gap": 0.35,
 
         "asymptote_warning": 1.2,
         "asymptote_duration": 0.8,

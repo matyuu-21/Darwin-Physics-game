@@ -50,10 +50,14 @@ class Boss:
 
         self.wave_x = 0
         self.wave_y = 0
-        self.wave_diretion = 1
+        self.wave_direction = 1
         self.wave_active = False
         self.wave_hit = False
 
+        self.wave_pulses_remaining = 0
+        self.wave_gap_timer = 0
+
+        #
         self.asymptote_zones = []
         self.asymptote_timer = 0
         self.asymptote_hit = False
@@ -248,7 +252,7 @@ class Boss:
             return
 
         if self.boss_id == "boss_4":
-            self.update_updraft(dt, player, projectile_manager)
+            self.update_updraft(dt, player, projectile_manager, tilemap)
             return
 
         if self.boss_id == "boss_6":
@@ -431,12 +435,26 @@ class Boss:
                 self.state = "lunge"
             return
 
+        if self.state == "phase_shift":
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "recover"
+                self.state_timer = self.data["recover_time"]
+
+            return
+
         if self.state == "wave_warning":
             self.state_timer -= dt
 
             if self.state_timer <= 0:
+                if self.boss3_phase == 2:
+                    self.wave_pulses_remaining = 2
+                else:
+                    self.wave_pulses_remaining = 1
+                    
                 self.wave_active = True
-                self.wave_hiot = False
+                self.wave_hit = False
 
                 self.wave_direction = (
                     1 if player.rect.cetnerx > self.rect.centerx else -1
@@ -444,6 +462,20 @@ class Boss:
 
                 self.wave_x = self.rect.centerx
                 self.wave_y = self.rect.bottom - self.data["wave_height"]
+
+                self.state = "wave"
+
+            return
+
+        if self.state == "wave_gap":
+            self.wave_gap_timer -= dt
+
+            if self.wave_gap_timer <= 0:
+                self.wave_x = self.rect.centerx
+                self.wave_y = self.ret.bottom - self.data["wave_height"]
+
+                self.wave_hit = False
+                self.wave_active = True
 
                 self.state = "wave"
 
@@ -474,10 +506,16 @@ class Boss:
             if (
                 wave_right < self.room_left
                 or wave_left > self.room_right
-            ):
+            ):  
                 self.wave_active = False
-                self.state = "recover"
-                self.state_timer = self.data["recover_time"]
+                self.wave_pulses_remaining -= 1
+
+                if self.wave_pulses_remaining > 0:
+                    self.wave_gap_tuiner = self.data["wave_gap"]
+                    self.state = "wave_gap"
+                else:
+                    self.state = "recover"
+                    self.state_timer = self.data["recover_time"]
 
             return
 
@@ -570,14 +608,13 @@ class Boss:
             and self.boss3_phase == 1
             and self.health <= self.data["phase_two_health"]
         ):
-
-            self.boss3_phase = 2
+            self.boss3_phase  = 2
 
             self.data["hover_amp"] = self.data["phase_two_hover_amp"]
             self.data["hover_speed"] = self.data["phase_two_hover_speed"]
 
-            self.state = "recover"
-            self.state_timer = self.data["recover_time"]
+            self.state = "phase_shift"
+            self.state_timer = self.data["phase_shift_warning"]
 
             self.wave_active = False
             self.asymptote_zones = []
@@ -610,7 +647,7 @@ class Boss:
         if self.state == "dead":
 
             if self.defeat_sink_y is None:
-                probe_rect = pygame.rect(
+                probe_rect = pygame.Rect(
                     self.rect.left,
                     self.rect.bottom,
                     self.rect.width,
@@ -2238,20 +2275,22 @@ class Boss:
     def draw_wave(self, screen, camera):
         if not self.wave_active:
             return
-
-        screen_x = round(self.wave_x - camera.x - self.data["wave_width"] / 2)
+        
+        screen_x = round(
+            self.wave_x - camera.x - self.data["wave_width"] / 2
+        )
         screen_y = round(self.wave_y - camera.y)
 
+        wave_height = self.data["wave_height"]
+
+        if self.boss3_phase == 2:
+            wave_height *= 1.4
+
         wave_rect = pygame.Rect(
-            screen_x, screen_y, self.data["wave_width"], self.data["wave_height"]
-        )
-
-        pygame.draw.rect(
-            screen, (180, 80, 240), wave_rect
-        )
-
-        pygame.draw.rect(
-            screen, (230, 180, 255), wave_rect, 3
+            screen_x,
+            screen_y,
+            self.data["wave_width"],
+            round(wave_height)
         )
 
     def draw_asymptote(self, screen, camera):
@@ -2290,7 +2329,7 @@ class Boss:
             return
 
         if self.boss_id == "boss_5":
-            self.draw_slipsteram(screen, camera)
+            self.draw_slipstream(screen, camera)
             self.draw_shockwaves(screen, camera)
             self.draw_blades(screen, camera)
 
@@ -2326,6 +2365,13 @@ class Boss:
         if self.base_boss_id == "boss_3":
             self.draw_wave(screen, camera)
             self.draw_asymptote(screen, camera)
+
+            if self.state == "phase_shift":
+                phase_rect = camera.apply(self.rect).inflate(24, 24)
+
+                pygame.draw.rect(
+                    screen, (245, 190, 255), phase_rect, 5
+                )
 
     def draw_boss_1(self, screen, camera):
         screen_rect = camera.apply(self.rect)

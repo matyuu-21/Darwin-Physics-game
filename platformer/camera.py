@@ -98,3 +98,22 @@ class Camera:
 
     def unlock(self):
         self.locked_x = None
+
+    def update_pan(self, dt):
+        if self.locked_x is None:
+            return
+
+        target_x, target_y = self.clamp_position(
+            self.locked_x,
+            self.y
+        )
+
+        distance = target_x - self.x
+        max_step = settings.camera_pan_speed * dt
+
+        if abs(distance) <= max_step:
+            self.x = target_x
+        elif distance > 0:
+            self.x += max_step
+        else:
+            self.x -= max_step

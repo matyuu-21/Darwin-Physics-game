@@ -69,13 +69,16 @@ class BossRoom:
                 camera_target = room_center - settings.screen_width / 2
                 camera.lock_to(camera_target)
 
-                # Remove projectiles fired before entering the room.
+                camera.x, camera.y = camera.clamp_position(
+                    camera_target, camera.y
+                )
+
                 projectile_manager.clear()
 
             return
 
         if self.state == "intro":
-            # The boss remains dormant and cannot be damaged yet.
+            camera.update_pan(dt)
             self.boss.update(dt, player, tilemap, projectile_manager)
 
             self.state_timer -= dt
@@ -89,7 +92,8 @@ class BossRoom:
             return
 
         if self.state == "entrance":
-            self.boss_update(dt, player, tilemap, projectile_manager)
+            camera.update_pan(dt)
+            self.boss.update(dt, player, tilemap, projectile_manager)
 
             if self.boss.state != "entering":
                 self.state = "fight"
@@ -201,7 +205,7 @@ class BossRoom:
             overlay, (*accent, ring_alpha), center, radius, 5
         )
 
-        screen.blit(overlay(0, 0))
+        screen.blit(overlay, (0, 0))
 
     def draw_intro(self, screen):
         if self.state != "intro":
@@ -266,12 +270,10 @@ class BossRoom:
 
         intro.set_alpha(alpha)
 
-        panel.blit(
-            intro,
-            (
-                panel_width // 2, 165
-            )
-        )
+        intro_x = (panel_width - intro.get_width()) // 2
+        intro_y = 165
+
+        panel.blit(intro, (intro_x, intro_y))
 
         screen.blit(panel, (panel_x, panel_y))
     
@@ -367,7 +369,7 @@ class BossRoom:
         return self.state in ("intro", "fight")
 
     def is_intro(self):
-        return self.state == ("intro", "entrance")
+        return self.state in ("intro", "entrance")
 
     def is_cleared(self):
         return self.state == "cleared"

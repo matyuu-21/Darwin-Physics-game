@@ -2401,7 +2401,7 @@ class Boss:
         color = self.data["color"]
 
         if self.boss_id == "boss_1":
-            offset_y = int((1 - progress), 8, 200)
+            offset_y = int((1 - progress) * 200)
             boss_rect = base_rect.move(0, -offset_y)
 
             pygame.draw.rect(
@@ -2420,7 +2420,7 @@ class Boss:
             )
 
         elif self.boss_id == "boss_2":
-            offset_y - int((1 - progress) * 180)
+            offset_y = int((1 - progress) * 180)
             boss_rect = base_rect.move(0, offset_y)
 
             points = []

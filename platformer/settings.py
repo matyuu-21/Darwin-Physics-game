@@ -54,6 +54,7 @@ PLANETS = {
 gravity_jump_mode = "same_speed"
 
 camera_smooth = 8
+camera_pan_speed = 1500
 camera_look_ahead = 100
 camera_dead_zone = 80
 
@@ -103,6 +104,7 @@ goal_frame_color = (25, 90, 55)
 boss_room_columns = 20
 boss_trigger_tiles = 2
 boss_intro_time = 2.2
+boss_entrance_time = 2
 boss_gate_color = (120, 30, 40)
 boss_score = 500
 boss_hit_flash = 0.12

@@ -478,6 +478,7 @@ class Boss:
         ):
             for zone in self.asymptote_zones:
                 if zone.colliderect(player.rect):
+                    player.take_hit(zone.centerx)
                     self.asymptote_hit = True
                     break
 
@@ -2362,7 +2363,7 @@ class Boss:
                 zone.height
             )
 
-            if self.state == ("asymptote_warning", "wave_warning"):
+            if self.state in ("asymptote_warning", "wave_warning"):
                 pygame.draw.rect(
                     screen, (255, 100, 100),
                     screen_rect, 3

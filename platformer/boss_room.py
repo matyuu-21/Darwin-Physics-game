@@ -1,6 +1,4 @@
-
-import pygame
-import settings
+import pygame, settings, math
 from boss import Boss
 
 class BossRoom:
@@ -21,6 +19,9 @@ class BossRoom:
         self.state_timer = 0
 
         self.intro_alpha = 0
+        self.into_elapsed = 0
+        self.intro_tag_font = pygame.font.Font(None, 26)
+
         self.intro_font = pygame.font.Font(None, 42)
         self.intro_small_font = pygame.font.Font(None, 30)
 
@@ -54,6 +55,7 @@ class BossRoom:
                 self.state = "intro"
                 self.state_timer = settings.boss_intro_time
                 self.intro_alpha = 0
+                self.intro_elapsed = 0
 
                 # Close the entrance behind the player.
                 tilemap.close_gate()
@@ -77,6 +79,7 @@ class BossRoom:
             self.boss.update(dt, player, tilemap, projectile_manager)
 
             self.state_timer -= dt
+            self.intro_elapsed += dt
             self.intro_alpha = min(255, self.intro_alpha + 600 * dt)
 
             if self.state_timer <= 0:
@@ -127,6 +130,9 @@ class BossRoom:
             return
 
     def draw(self, screen, camera):
+        if self.state == "intro":
+            self.draw_intro_backdrop(screen, camera)
+
         self.boss.draw(screen, camera)
         self.draw_intro(screen)
 
@@ -161,6 +167,34 @@ class BossRoom:
                             settings.screen_width // 2 - dialogue_image.get_width() // 2, 155
                         ))
 
+    def draw_intro_backdrop(self, screen, camera):
+        boss_screen_rect = camera.apply(self.boss.rect)
+        center = boss_screen_rect.center
+
+        accent = self.boss.data["color"]
+
+        overlay = pygame.Surface(
+            (settings.screen_width, settings.screen_height),
+            pygame.SRCALPHA
+        )
+
+        alpha = int(min(85, self.intro_alpha * 0.35))
+
+        pygame.draw.circle(
+            overlay, (*accent, alpha // 3), center, 100
+        )
+
+        pulse = (self.intro_elapsed % 1.2) / 1.2
+
+        radius = 90 + int(pulse * 130)
+        ring_alpha = int(alpha * (1 - pulse))
+
+        pygame.draw.circle(
+            overlay, (*accent, ring_alpha), center, radius, 5
+        )
+
+        screen.blit(overlay(0, 0))
+
     def draw_intro(self, screen):
         if self.state != "intro":
             return
@@ -177,19 +211,35 @@ class BossRoom:
         )
 
         alpha = int(self.intro_alpha)
+        accent = self.boss.data["color"]
 
         pygame.draw.rect(
             panel, (25, 35, 32, alpha), (0, 0, panel_width, panel_height)
         )
 
         pygame.draw.rect(
-            panel, (190, 190, 170, alpha),
-            (0, 0, panel_width, panel_height), 5
+            panel, (*accent, alpha), (0, 0, panel_width, panel_height), 4
+        )
+
+        pygame.draw.rect(
+            panel, (*accent, alpha), (0, 0, panel_width, 8)
+        )
+
+        tag = self.intro_tag_font.render(
+            "BOSS ENCOUNTER", True, accent
+        )
+
+        tag.set_alpha(alpha)
+
+        panel.blit(
+            tag,
+            (
+                panel_width // 2 - tag.get_width() // 2, 32
+            )
         )
 
         label = self.intro_font.render(
-            self.boss.data["label"],
-            True, (240, 240, 220)
+            self.boss.data["label"], True, (245, 245, 235)
         )
 
         label.set_alpha(alpha)
@@ -197,21 +247,24 @@ class BossRoom:
         panel.blit(
             label,
             (
-                panel_width // 2 - label.get_width() // 2, 45
-            ) 
+                panel_width // 2 - label.get_width() // 2, 85 
+            )
         )
 
         intro = self.intro_small_font.render(
             self.boss.data["intro"],
-            True, (220, 220, 200)
+            True, (220, 220, 210)
         )
 
         intro.set_alpha(alpha)
 
         panel.blit(
-            intro, 
-            (panel_width // 2 - intro.get_width() // 2, 125)
+            intro,
+            (
+                panel_width // 2, 165
+            )
         )
+
         screen.blit(panel, (panel_x, panel_y))
     
     def draw_ui(self, screen):
@@ -304,6 +357,9 @@ class BossRoom:
 
     def is_started(self):
         return self.state in ("intro", "fight")
+
+    def is_intro(self):
+        return self.state == "intro"
 
     def is_cleared(self):
         return self.state == "cleared"

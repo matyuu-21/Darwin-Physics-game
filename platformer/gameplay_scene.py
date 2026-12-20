@@ -18,6 +18,11 @@ class GameplayScene(Scene):
     def handle_events(self, events):
         if not self.game.game_state.is_playing():
             return
+
+        if (self.game.boss_room is not None
+            and self.game.boss_room.is_intro()):
+            return
+        
         for event in events:
             self.game.player.handle_event(event)
 
@@ -74,6 +79,21 @@ class GameplayScene(Scene):
                 self.active_pipe = None
                 game.enter_bonus_room()
             
+            return
+
+        if (
+            game.boss_room is not None
+            and game.boss_room.is_intro()
+        ):
+            game.player.vel.update(0, 0)
+            game.player.jump_buffer_timer = 0
+
+            self.pipe_entry_requested = False
+
+            game.boss_room.update(
+                dt, game.player, game.tilemap, game.projectile_manager, game.camera, game.session
+            )
+
             return
         
         game.session.elapsed_time += dt

@@ -129,6 +129,8 @@ class Boss:
         self.apocalypse_timer = 0
         self.apocalypse_active = False
 
+        self.tempest_defeat_elapsed = 0
+
     def start_entrance(self):
         if self.state == "dormant":
             self.state = "entering"
@@ -259,6 +261,10 @@ class Boss:
 
         if self.state == "dead":
             self.state_timer -= dt
+
+            if self.boss_id == "boss_6":
+                self.tempest_defeat_elpased  += dt
+
             if self.state_timer <= 0:
                 self.finished = True
 
@@ -686,6 +692,14 @@ class Boss:
                 self.pos.y = float(self.rect.y)
                 self.defeat_sink_y = self.pos.y + 150
                 self.defeat_sink_speed = 180
+            elif self.boss_id == "boss_6":
+                self.tempest_defeat_elapsed = 0
+
+                self.charged_clouds.clear()
+                self.chain_remaining = 0
+                self.wind_timer = 0
+                self.wind_cooldown = 999
+                self.apocalypse_active = False
     
     def hurts_player(self):
         if self.boss_id == "boss_4":
@@ -1475,7 +1489,7 @@ class Boss:
             self.tempest_target_y = random.randint(min_y, max_y)
 
             if self.tempest_final_phase:
-                self.tempest_move_tiner = random.uniform(0.4, 0.8)
+                self.tempest_move_timer = random.uniform(0.4, 0.8)
             else:
                 self.tempest_move_timer = random.uniform(0.8, 1.4)
 
@@ -1589,7 +1603,7 @@ class Boss:
 
                 elif attack == "apocalypse":
                     self.chain_remaining = 4
-                    self.start_tempest_light = True
+                    self.apocalypse_active = True
 
                     self.surge_direction = random.choice([-1, 1])
 
@@ -1624,7 +1638,6 @@ class Boss:
                     self.start_tempest_lightning(player, tilemap)
 
                 elif self.apocalypse_active:
-                    self.apocalypse_active = False
                     self.state = "surge_warning"
                     self.state_timer = 1.2
 
@@ -1657,6 +1670,9 @@ class Boss:
             self.state_timer -= dt
 
             if self.state_timer <= 0:
+                if self.apocalypse_active:
+                    self.apocalypse_active = False
+
                 self.state = "recover"
                 self.state_timer = self.data["recover_time"]
 
@@ -1675,7 +1691,7 @@ class Boss:
         if self.state == "storm_surge":
             if player.rect.left < self.room_right and player.rect.right > self.room_left:
 
-                player.vel.x += self.surge_diretion * 350 * dt
+                player.vel.x += self.surge_direction * 350 * dt
 
                 player.vel.x = max(
                     -settings.max_run,
@@ -2074,6 +2090,117 @@ class Boss:
                     ],
                     3
                 )
+
+    def draw_tempest_defeat(self, screen, camera):
+        duration = max(0.01, settings.boss_defeat_time)
+
+        progress = self.tempest_defeat_elapsed / duration
+        prgoress = max(0, min(1, progress))
+
+        screen_rect = camera.apply(self.rect)
+        center_x, center_y = screen_rect.center
+
+        overlay = pygame.Surface(
+            screen.get_size(),
+            pygame.SRCALPHA
+        )
+
+        alpha = round(255 * (1 - progress) ** 1.2)
+
+        body_scale = max(0, 1 - progress * 1.15)
+
+        cloud_parts = [
+            (-48, 5, 37),
+            (-30, -24, 38),
+            (5, -35, 43),
+            (42, -20, 38),
+            (20, 24, 42),
+            (-25, 22, 42)
+        ]
+
+        for offset_x, offset_y, radius in cloud_parts:
+            pygame.draw.circle(
+                overlay,
+                (48, 48, 95, alpha),
+                (
+                    round(center_x + offset_x * body_scale),
+                    round(center_y + offset_y * body_scale)
+                ),
+                max(1, round(radius * body_scale))
+            )
+
+        ring_radius = max(2, round(115 * (1 - progress)))
+
+        pygame.draw.circle(
+            overlay, (75, 145, 255, alpha),
+            (center_x, center_y), 
+            ring_radius, 4
+        )
+
+        for i in range(6):
+            angle = (
+                progress * 5 + i * math.pi / 3
+            )
+
+            outer_x = center_x + math.cos(angle) * ring_radius
+            outer_y = center_y + math.sin(angle) * ring_radius
+
+            middle_x = center_x + math.cos(angle + 0.3) * ring_radius * 0.55
+            middle_y = center_y + math.sin(angle + 0.3) * ring_radius * 0.55
+
+            points = [
+                (round(outer_x), round(outer_y)),
+                (round(middle_x), round(middle_y)),
+                (center_x, center_y)
+            ]
+
+            pygame.draw.lines(
+                overlay, 
+                (255, 245, 255, alpha),
+                False, points, 2
+            )
+
+        if progress < 0.7:
+            core_radius = 12 + round(progress * 35)
+        else:
+            core_radius = max(
+                1, round(36 * (1 - (progress - 0.7) / 0.3))
+            )
+
+        pygame.draw.circle(
+            overlay, (55, 135, 255, alpha),
+            (center_x, center_y), core_radius + 10
+        )
+
+        pygame.draw.circle(
+            overlay, (185, 225, 255, alpha),
+            (center_x, center_y),
+            core_radius
+        )
+
+        pygame.draw.circle(
+            overlay, (255, 255, 255, alpha),
+            (center_x, center_y), 
+            max(1, core_radius // 2)
+        )
+
+        if progress > 0.78:
+            flash_progress = (progress - 0.78) // 0.22
+            flash_alpha = round(
+                220 * (1 - flash_progress)
+            )
+
+            flash_radius = round(
+                15 + flash_progress * 100
+            )
+
+            pygame.draw.circle(
+                overlay, (210, 240, 255, flash_alpha),
+                (center_x, center_y),
+                flash_radius
+            )
+
+        screen.blit(overlay, (0, 0))
 
     def draw_tempest_overlays(self, screen, camera):
 
@@ -2684,7 +2811,11 @@ class Boss:
             return
         
         if self.boss_id == "boss_6":
-            self.draw_tempest(screen, camera)
+            if self.state == "dead":
+                self.draw_tempest_defeat(screen, canera)
+            else:
+                self.draw_tempest(screen, camera)
+
             return
 
         screen_rect = camera.apply(self.rect)

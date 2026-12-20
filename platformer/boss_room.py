@@ -144,7 +144,7 @@ class BossRoom:
         if self.state in ("entrance", "fight", "cleared"):
             self.boss.draw(screen, camera)
 
-            if self.boss.boss_id == "boss_6":
+            if self.boss.boss_id == "boss_6" and self.boss.state != "dead":
                 self.boss.draw_tempest_overlays(screen, camera)
 
         self.draw_intro(screen)

@@ -69,10 +69,6 @@ class BossRoom:
                 camera_target = room_center - settings.screen_width / 2
                 camera.lock_to(camera_target)
 
-                camera.x, camera.y = camera.clamp_position(
-                    camera_target, camera.y
-                )
-
                 projectile_manager.clear()
 
             return
@@ -145,11 +141,13 @@ class BossRoom:
         if self.state == "intro":
             self.draw_intro_backdrop(screen, camera)
 
-        self.boss.draw(screen, camera)
-        self.draw_intro(screen)
+        if self.state in ("entrance", "fight", "cleared"):
+            self.boss.draw(screen, camera)
 
-        if self.boss.boss_id == "boss_6":
-            self.boss.draw_tempest_overlays(screen, camera)
+            if self.boss.boss_id == "boss_6":
+                self.boss.draw_tempest_overlays(screen, camera)
+
+        self.draw_intro(screen)
 
         # Show the victory message near the top of the screen.
         if self.popup_timer > 0:

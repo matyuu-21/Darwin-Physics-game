@@ -54,7 +54,7 @@ PLANETS = {
 gravity_jump_mode = "same_speed"
 
 camera_smooth = 8
-camera_pan_speed = 1500
+camera_pan_speed = 500
 camera_look_ahead = 100
 camera_dead_zone = 80
 

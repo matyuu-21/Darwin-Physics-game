@@ -101,13 +101,13 @@ BOSSES = {
         "hover_drift": 65,
 
         "wind_warning": 0.9,
-        "wind_duration": 1.6,
-        "wind_force": 1500,
+        "wind_duration": 2,
+        "wind_force": 2600,
 
         "updraft_warning": 0.8,
-        "updraft_duration": 1.5,
-        "updraft_width": 160,
-        "updraft_force": 2600 #try 1600
+        "updraft_duration": 1.7,
+        "updraft_width": 190,
+        "updraft_force": 5200
     },
 
     "boss_5": {

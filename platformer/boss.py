@@ -699,6 +699,10 @@ class Boss:
         return self.state in ("idle", "telegraph", "charge")
     
     def update_updraft(self, dt, player, projectile_manager=None, tilemap=None):
+        player.wind_speed_limit = (
+            850 if self.state == "wind_blast" else None
+        )
+
         if self.state == "dead":
 
             if self.defeat_sink_y is None:

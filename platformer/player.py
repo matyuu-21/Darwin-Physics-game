@@ -28,6 +28,7 @@ class Player:
         self.super_jump_timer = 0
         self.rainbow_timer = 0
         self.fell_out = False
+        self.wind_speed_limit = None
 
         self.on_ground = False
         self.prev_bottom = self.rect.bottom
@@ -180,6 +181,9 @@ class Player:
 
             if self.rainbow_timer > 0:
                 run_speed *= settings.rainbow_speed_mult
+
+            if self.wind_speed_limit is not None:
+                run_speed = max(run_speed, self.wind_speed_limit)
 
             self.vel.x = max(
                 -run_speed,

@@ -14,6 +14,9 @@ class GameplayScene(Scene):
         self.pipe_entry_timer = 0
         self.active_pipe = None
         self.used_pipes = set()
+
+        self.defeat_active = False
+        self.defeat_timer = 0
         
     def handle_events(self, events):
         if not self.game.game_state.is_playing():
@@ -40,10 +43,44 @@ class GameplayScene(Scene):
                     self.game.player, manual=True
                 )
 
+    def begin_defeat(self):
+        if self.defeat_active:
+            return
+
+        self.defeat_active = True
+        self.defeat_timer = 0
+
+        self.game.player.jump_buffer_timer = 0
+        self.game.player.wind_speed_limit = None
+    
     def update(self, dt):
         game = self.game
 
         if not game.game_state.is_playing():
+            return
+
+        if self.defeat_active:
+            self.defeat_timer += dt
+
+            player = game.player
+
+            gravity = settings.earth_gravity * player.gravity_scale
+            player.vel.y += gravity * dt
+            player.vel.y = min(player.vel.y, settings.max_fall)
+
+            player.pos.x += player.vel.x * dt
+            player.pos.y += player.vel.y * dt
+
+            player.rect.topleft = (
+                round(player.pos.x),
+                round(player.pos.y)
+            )
+
+            if self.defeat_timer >= 1:
+                game.fade.start(
+                    lambda: game.change_scene("game_over")
+                )
+
             return
 
         if game.in_bonus_room:
@@ -235,24 +272,27 @@ class GameplayScene(Scene):
         game.checkpoint_manager.update(game.player)
 
         if game.player.fell_out:
-            game.player.lives -= 1
-
-            game.player.respawn(
-                game.checkpoint_manager.respawn_point()
-            )
-            
             game.player.fell_out = False
-            game.player.invincible_timer = settings.invincible_time
+
+            if game.player.lives > 1:
+                game.player.lives -= 1
+
+                game.player.respawn(
+                    game.checkpoint_manager.repsawn_point()
+                )
+
+                game.player.invincible_timer = settings.invincible_time
+
+            else:
+                game.player.lives = 0
+                self.begin_defeat()
+                return
 
         if game.player.rainbow_timer <= 0:
             for hazard_rect in game.tilemap.hazard_rects:
                 if game.player.rect.colliderect(hazard_rect):
                     game.player.take_hit(hazard_rect.centerx)
         
-        if game.player.lives <= 0:
-            game.change_scene("game_over")
-            return
-
         game.coin_manager.update(dt)
 
         collected = game.coin_manager.collect(game.player)
@@ -272,6 +312,10 @@ class GameplayScene(Scene):
                 game.camera,
                 game.session
             )
+
+        if game.player.lives <= 0:
+            game.change_scene("game_over")
+            return
 
         for goal_rect in game.tilemap.goal_rects:
             if game.tilemap.is_goal_locked(goal_rect):

@@ -2749,11 +2749,7 @@ class Boss:
                     screen, (220, 230, 255), False, points, 4
                 )
 
-            pygame.draw.rect(screen, color, base_rect)
-
-            pygame.draw.rect(
-                screen, (30, 30, 30), base_rect, 4
-            )
+            self.draw_tempest(screen, camera)
 
     def draw(self, screen, camera):
 
@@ -2812,7 +2808,7 @@ class Boss:
         
         if self.boss_id == "boss_6":
             if self.state == "dead":
-                self.draw_tempest_defeat(screen, canera)
+                self.draw_tempest_defeat(screen, camera)
             else:
                 self.draw_tempest(screen, camera)
 

@@ -83,7 +83,15 @@ class BossRoom:
             self.intro_alpha = min(255, self.intro_alpha + 600 * dt)
 
             if self.state_timer <= 0:
-                self.boss.wake_up()
+                self.boss.start_entrance()
+                self.state = "entrance"
+
+            return
+
+        if self.state == "entrance":
+            self.boss_update(dt, player, tilemap, projectile_manager)
+
+            if self.boss.state != "entering":
                 self.state = "fight"
 
             return
@@ -270,7 +278,7 @@ class BossRoom:
     def draw_ui(self, screen):
         # Only show the health bar while the fight is starting
         # or while the boss is still alive.
-        if self.state not in ("intro", "fight"):
+        if self.state not in ("intro", "entrance", "fight"):
             return
 
         bar_width = 500
@@ -359,7 +367,7 @@ class BossRoom:
         return self.state in ("intro", "fight")
 
     def is_intro(self):
-        return self.state == "intro"
+        return self.state == ("intro", "entrance")
 
     def is_cleared(self):
         return self.state == "cleared"

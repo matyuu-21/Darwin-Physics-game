@@ -128,9 +128,15 @@ class Boss:
         self.apocalypse_timer = 0
         self.apocalypse_active = False
 
-    def wake_up(self):
-
+    def start_entrance(self):
         if self.state == "dormant":
+            self.state = "entering"
+            self.state_timer = settings.boss_entrance_time
+
+    def update_entrance(self, dt):
+        self.state_timer -= dt
+
+        if self.state_timer <= 0:
             self.state = "idle"
             self.state_timer = self.data["idle_time"]
 
@@ -233,6 +239,10 @@ class Boss:
             0, self.hit_flash_timer - dt
         )
 
+        if self.state == "entering":
+            self.update_entrance(dt)
+            return
+        
         if self.state == "dormant":
 
             if player.rect.centerx < self.rect.centerx:
@@ -630,7 +640,7 @@ class Boss:
                 self.state_timer = self.data["idle_time"]
 
     def take_damage(self, amount):
-        if self.state in ("dormant", "dead") or amount <= 0:
+        if self.state in ("dormant", "entering", "dead") or amount <= 0:
             return
 
         if self.boss_id == "boss_4" and self.state != "recover":
@@ -2377,7 +2387,160 @@ class Boss:
                     screen, (255, 150, 170), screen_rect, 3
                 )
 
+    def draw_entrance(self, screen, camera):
+        progress = 1 - (
+            self.state_timer / settings.boss_entrance_time
+        )
+
+        progress = max(0, min(1, progress))
+
+        base_rect = camera.apply(self.rect)
+        center_x = base_rect.centerx
+        center_y = base_rect.centery
+
+        color = self.data["color"]
+
+        if self.boss_id == "boss_1":
+            offset_y = int((1 - progress), 8, 200)
+            boss_rect = base_rect.move(0, -offset_y)
+
+            pygame.draw.rect(
+                screen, color, boss_rect
+            )
+
+            pygame.draw.rect(
+                screen, (30, 30, 30), boss_rect, 4
+            )
+
+            impact_width = int(180 * progress)
+            pygame.draw.line(
+                screen, color,
+                (center_x - impact_width, base_rect.bottom),
+                (center_x + impact_width, base_rect.bottom), 5
+            )
+
+        elif self.boss_id == "boss_2":
+            offset_y - int((1 - progress) * 180)
+            boss_rect = base_rect.move(0, offset_y)
+
+            points = []
+            for i in range(17):
+                t = i / 16
+                x = center_x - 150 + 300 * t
+                y= center_y + 100 - 200 * 4 * t * (1 - t)
+                points.append((round(x), round(y)))
+
+            pygame.draw.lines(
+                screen, color, False, points, 5
+            )
+
+            pygame.draw.rect(screen, color, boss_rect)
+            pygame.draw.rect(
+                screen, (30, 30, 30), boss_rect, 4
+            )
+
+        elif self.boss_id == "boss_3":
+            offset_y = int(math.sin(progress * math.pi) * 70)
+            boss_rect = base_rect.move(0, -offset_y)
+
+            radius = int(40 + progress * 150)
+
+            pygame.draw.circle(
+                screen, color, (center_x, center_y), radius, 4
+            )
+
+            pygame.draw.circle(
+                screen, color, (center_x, center_y), radius // 2, 3
+            )
+
+            pygame.draw.rect(screen, color, boss_rect)
+
+            pygame.draw.rect(
+                screen, (30, 30, 30), boss_rect, 4
+            )
+
+        elif self.boss_id == "boss_4":
+            offset_y = int((1 - progress) * 220)
+            boss_rect = base_rect.move(0, offset_y)
+
+            for i in range(7):
+                x = center_x - 100 + i * 33
+                sway = math.sin(progress * 10 + i) * 20
+
+                pygame.draw.line(
+                    screen, color, (int(x), base_rect.bottom),
+                    (int(x + sway), base_rect.top - 180), 3
+                )
+
+            pygame.draw.ellipse(
+                screen, color, boss_rect
+            )
+
+            pygame.draw.ellipse(
+                screen, (30, 30, 30), boss_rect, 4
+            )
+
+        elif self.boss_id == "boss_5":
+            angle = progress * math.pi * 5
+            radius = int(45 + progress * 75)
+
+            for i in range(3): 
+                ring_angle = angle + i * math.pi / 3
+
+                offset_x = math.cos(ring_angle) * 35
+                offset_y = math.sin(ring_angle) * 35
+
+                ring_rect = pygame.Rect(
+                    center_x - radius + offset_x,
+                    center_y - radius // 2 + offset_y,
+                    radius * 2,
+                    radius
+                )
+
+                pygame.draw.ellipse(
+                    screen, color, ring_rect, 4
+                )
+
+            pygame.draw.ellipse(
+                screen, color, base_rect
+            )
+
+            pygame.draw.ellipse(
+                screen, (30, 30, 30), base_rect, 4
+            )
+
+        elif self.boss_id == "boss_6":
+            flash_size = int(50 + progress * 130)
+
+            pygame.draw.circle(
+                screen, color, (center_x, center_y), flash_size, 4
+            )
+
+            for i in range(4):
+                start_x = center_x - 130 + i * 85
+
+                points = [
+                    (start_x, base_rect.top - 180),
+                    (start_x - 20, base_rect.top - 100),
+                    (start_x + 15, base_rect.top - 60),
+                    (start_x, base_rect.centery)
+                ]
+
+                pygame.draw.lines(
+                    screen, (220, 230, 255), False, points, 4
+                )
+
+            pygame.draw.rect(screen, color, base_rect)
+
+            pygame.draw.rect(
+                screen, (30, 30, 30), base_rect, 4
+            )
+
     def draw(self, screen, camera):
+
+        if self.state == "entering":
+            self.draw_entrance(screen, camera)
+            return
         
         if self.boss_id == "boss_4":
             self.draw_updraft(screen, camera)

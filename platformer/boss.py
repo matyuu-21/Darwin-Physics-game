@@ -99,6 +99,7 @@ class Boss:
 
         self.defeat_sink_y = None
         self.defeat_sink_speed = 100
+        self.defeat_floor_y = None
 
         #boss 6
         self.lightning_x = 0
@@ -704,34 +705,35 @@ class Boss:
         )
 
         if self.state == "dead":
-
             if self.defeat_sink_y is None:
+                self.defeat_sink_y = self.pos.y + 150
+
+            if self.defeat_floor_y is None:
                 probe_rect = pygame.Rect(
                     self.rect.left,
                     self.rect.bottom,
                     self.rect.width,
-                    settings.tile * 5
+                    settings.tiles * 8
                 )
 
                 floor_tiles = [
-                    tile for tile in tilemap.get_solid_tiles(probe_rect)
+                    tile for tile in tilemap.get_solids_tiles(probe_rect)
                     if tile.top >= self.rect.bottom
                     and tile.left < self.rect.right
                     and tile.right > self.rect.left
                 ]
 
                 if floor_tiles:
-                    floor_y = min(tile.top for tile in floor_tiles)
-                    self.defeat_sink_y = floor_y + self.rect.height
-                else:
-                    self.defeat_sink_y = self.rect.bottom + 20
+                    self.defeat_floor_y = min(
+                        tile.top for tile in floor_tiles
+                    )
 
-            self.rect.y += self.defeat_sink_speed * dt
-            self.pos.y = float(self.rect.y)
+            self.pos.y += self.defeat_sink_speed * dt
+            self.rect.y = round(self.pos.y)
 
-            if self.rect.top >= self.defeat_sink_y:
+            if self.pos.y >= self.defeat_sink_y:
                 self.finished = True
-
+            
             return
         
         self.hover_timer += dt
@@ -2210,6 +2212,92 @@ class Boss:
         self.blades.clear()
 
     def draw_slipstream(self, screen, camera):
+        start_y = self.defeat_sink_y - 150
+
+        progress = (
+            self.pos.y - start_y
+        ) / 150
+
+        progress = max(0, min(1, progress))
+
+        boss_rect = camera.apply(self.rect)
+        center = boss_rect.center
+
+        radius = max(3, round(76, * (1 - progress * 0.65)))
+
+        alpha = round(255 * (1 - progress))
+
+        effect = pygame.Surface(
+            screen.get_size(), pygame.SRCALPHA
+        )
+
+        for i in range(3):
+            ring_progress = min(1, progress * 1.5 + i * 0.18)
+
+            ring_radius = round(
+                35 + ring_progress * 125
+            )
+
+            ring_alpha = round(
+                alpha * (1 - ring_progress * 0.65)
+            )
+
+            pygame.draw.ellipse(
+                effect, 
+                (75, 185, 235, ring_alpha),
+                (
+                    center[0] - ring_radius,
+                    center[1] - ring_radius // 2,
+                    ring_radius * 2, ring_radius
+                ), 4
+            )
+
+        pygame.draw.circle(
+            effect, (35, 65, 85, alpha),
+            center, radius
+        )
+
+        pygame.draw.circle(
+            effect, (105, 155, 175, alpha), center, max(2, round(radius * 0.88)), 7
+        )
+
+        pygame.draw.circle(
+            effect, (55, 105, 130, alpha), center, max(2, round(radius * 0.63))
+        )
+
+        for i in range(6):
+            angle = math.radians(
+                self.rotation_angle + progress * 900 + i * 60
+            )
+
+            start_x = center[0] + math.cos(angle) * 12
+            start_y = center[1] + math.sin(angle) * 12
+
+            end_x = center[0] + math.cos(angle + 0.5) * radius * 0.65
+            end_y = center[1] + math.sin(angle + 0.5) * radius * 0.65
+
+            pygame.draw.line(
+                effect, (120, 205, 255, alpha),
+                (round(start_x), round(start_y)),
+                (round, (end_x), round(end_y)), 5
+            )
+
+        pygame.draw.circle(
+            effect, (175, 225, 235, alpha),
+            center, max(1, round(8 * (1 - progress)))
+        )
+
+        floor_screen_y = round(self.defeat_sink_y - camera.y)
+
+        visible_area = pygame.Rect(
+            0, 0, screen.get_width(), max(0, floor_screen_y)
+        )
+
+        screen.blit(
+            effect, (0, 0), visible_area
+        )
+    
+    def draw_slipstream(self, screen, camera):
         boss_rect = camera.apply(self.rect)
         center = boss_rect.center
 
@@ -2545,12 +2633,47 @@ class Boss:
         if self.state == "entering":
             self.draw_entrance(screen, camera)
             return
+
+        if self.boss_id == "boss_1" and self.state == "dead":
+            self.draw_boss_1_defeat(screen, camera)
+            return
+
+        if self.boss_id == "boss_2" and self.state == "dead":
+            self.draw_boss_2_defeat(screen, camera)
+            return
+
+        if self.boss_id == "boss_3" and self.state == "dead":
+            self.draw_boss_3_defeat(screen, camera)
+            return
         
         if self.boss_id == "boss_4":
             self.draw_updraft(screen, camera)
             return
 
         if self.boss_id == "boss_5":
+            if self.state == "dead":
+                if self.defeat_floor_y is not None:
+                    floor_screen_y = round(
+                        self.defeat_floor_y - camera.y
+                    )
+
+                    old_clip = screen.get_clip()
+
+                    screen.set_clip(
+                        pygame.Rect(
+                            0, 0, screen.get_width(),
+                            max(0, floor_screen_y)
+                        )
+                    )
+
+                    self.draw_slipstream(screen, camera)
+
+                    screen.set_clip(old_clip)
+                else:
+                    self.draw_slipstream(screen, camera)
+
+                return
+
             self.draw_slipstream(screen, camera)
             self.draw_shockwaves(screen, camera)
             self.draw_blades(screen, camera)
@@ -2559,7 +2682,7 @@ class Boss:
                 self.draw_rotation_effect(screen, camera)
 
             return
-
+        
         if self.boss_id == "boss_6":
             self.draw_tempest(screen, camera)
             return
@@ -2594,6 +2717,246 @@ class Boss:
                 pygame.draw.rect(
                     screen, (245, 190, 255), phase_rect, 5
                 )
+
+    def draw_boss_1_defeat(self, screen, camera):
+        duration = max(0.01, settings.boss_defeat_time)
+
+        progress = 1 - (self.state_timer / duration)
+        progress = max(0, min(1, progress))
+
+        screen_rect = camera.apply(self.rect)
+        center = screen_rect.center
+
+        shake = 0
+
+        if progress < 0.3:
+            shake = round(
+                math.sin(progress * 100) * 8
+            )
+
+        scale = max(0.05, 1 - progress)
+
+        width = max(2, round(screen_rect.width * scale))
+        height = max(2, round(screen_rect.height * scale))
+
+        boss_image = pygame.Surface(
+            screen_rect.size, pygame.SRCALPHA
+        )
+
+        boss_image.fill((20, 20, 20))
+
+        pygame.draw.rect(
+            boss_image, (0, 0, 0), boss_image.get_rect(), 4
+        )
+
+        boss_image = pygame.transform.rotate(
+            boss_image, progress * 360
+        )
+
+        boss_image = pygame.transform.scale(
+            boss_image, (width, height)
+        )
+
+        boss_image.set_alpha(
+            round(255 * (1 - progress))
+        )
+
+        boss_rect = boss_image.get_rect(
+            center=(center[0] + shake, center[1])
+        )
+
+        screen.blit(boss_image, boss_rect)
+
+        overlay = pygame.Surface(
+            screen.get_size(), pygame.SRCALPHA
+        )
+
+        line_length = round(220 * progress)
+        alpha = round(255 * (1 - progress))
+
+        if line_length > 0:
+            pygame.draw.line(
+                overlay, (255, 255, 110, alpha),
+                (
+                    center[0] - line_length // 2,
+                    center[1] + 35
+                ),
+                (
+                    center[0] + line_length // 2,
+                    center[1] - 35
+                ),
+                4
+            )
+
+        screen.blit(overlay, (0, 0))
+
+    def draw_boss_2_defeat(self, screen, camera):
+        duration = max(0.01, settings.boss_defeat_time)
+
+        progress = 1 - (self.state_timer / duration)
+        progress = max(0, min(1, progress))
+
+        screen_rect = camera.apply(self.rect)
+        center_x, center_y = screen_rect.center
+
+        scale_x = 1 - progress * 0.25
+        scale_y = max(0.05, 1 - progress)
+
+        width = max(2, round(screen_rect.width * scale_x))
+        height = max(2, round(screen_rect.height * scale_y))
+
+        boss_image = pygame.Surface(
+            screen_rect.size,
+            pygame.SRCALPHA
+        )
+
+        boss_image.fill(self.data["color"])
+
+        pygame.draw.rect(
+            boss_image, (30, 30, 30),
+            boss_image.get_rect(), 4
+        )
+
+        boss_image = pygame.transform.scale(
+            boss_image, (width, height)
+        )
+
+        boss_image.set_alpha(
+            round(255 * (1 - progress))
+        )
+
+        boss_rect = boss_image.get_rect(
+            center=(center_x, center_y)
+        )
+
+        screen.blit(boss_image, boss_rect)
+
+        overlay = pygame.Surface(
+            screen.get_size(),
+            pygame.SRCALPHA
+        )
+
+        curve_width = round(260 * progress)
+        curve_height = round(150 * progress)
+
+        points = []
+
+        for i in range(25):
+            t = i / 24
+
+            x = center_x - curve_width // 2 + curve_width * t
+
+            y = (
+                center_y + curve_height // 2 - curve_height * 4 * t * (1 - t)
+            )
+
+            points.append((round(x), round(y)))
+
+        alpha = round(255 * (1 - progress))
+
+        if len(points) > 1:
+            pygame.draw.lines(
+                overlay, 
+                (190, 120, 255, alpha), False, points, 5
+            )
+
+            pygame.draw.lines(
+                overlay, (240, 210, 255, alpha), False, points, 2
+            )
+
+        screen.blit(overlay, (0, 0))
+
+    def draw_boss_3_defeat(self, screen, camera):
+        duration = max(0.01, settings.boss_defeat_time)
+
+        progress = 1 - (self.state_timer / duration)
+        progress = max(0, min(1, progress))
+
+        screen_rect = camera.apply(self.rect)
+        center_x, center_y = screen_rect.center
+
+        pulse = 1 + math.sin(progress * 35) * 0.08
+
+        scale = max(0.05, (1 - progress) * pulse)
+
+        width = max(2, round(screen_rect.width * scale))
+        height = max(2, round(screen_rect.height * scale))
+
+        boss_image = pygame.Surface(
+            screen_rect.size,
+            pygame.SRCALPHA
+        )
+
+        boss_image.fill(self.data["color"])
+
+        pygame.draw.rect(
+            boss_image, (30, 30, 30), boss_image.get_rect(), 4
+        )
+
+        boss_image = pygame.transform.scale(
+            boss_image, (width, height)
+        )
+
+        boss_image.set_alpha(
+            round(255 * (1 - progress))
+        )
+
+        boss_rect = boss_image.get_rect(
+            center=(center_x, center_y)
+        )
+
+        screen.blit(boss_image, boss_rect)
+
+        overlay = pygame.Surface(
+            screen.get_size(), pygame.SRCALPHA
+        )
+
+        wave_width = round(420 * progress)
+        wave_height = round(90 * progress)
+
+        points = []
+
+        for i in range(81):
+            t = i / 80
+
+            x = center_x - wave_width // 2 + wave_width * t
+
+            y = (
+                center_y + math.sin(t * math.pi * 4 + progress * 8)
+                * wave_height
+            )
+
+            points.append((round(x), round(y)))
+
+        alpha = round(255 * (1 - progress))
+
+        if len(points) > 1:
+            pygame.draw.lines(
+                overlay, (100, 220, 255, alpha),
+                False, points, 5
+            )
+
+            pygame.draw.lines(
+                overlay, (220, 250, 255, alpha),
+                False, points, 2
+            )
+
+        asymptote_alpha = round(
+            180 * (1 - progress)
+        )
+
+        if progress < 0.75:
+            for offset in (-90, 90):
+                x = center_x + offset
+
+                pygame.draw.line(
+                    overlay, (255, 100, 180, asymptote_alpha),
+                    (x, center_y - 150),
+                    (x, center_y + 150),
+                    3
+                )
+
+        screen.blit(overlay, (0, 0))
 
     def draw_boss_1(self, screen, camera):
         screen_rect = camera.apply(self.rect)

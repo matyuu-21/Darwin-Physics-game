@@ -240,7 +240,7 @@ class Projectile:
         )
 
         self.age = 0
-        self.damage = 1
+        self.damage = settings.shot_damage
         self.alive = True
 
     def update(self, dt):

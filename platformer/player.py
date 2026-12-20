@@ -58,6 +58,9 @@ class Player:
         self.jump_cut_used = False
 
     def take_hit(self, source_x):
+        if self.rainbow_timer > 0:
+            return False
+        
         if self.invincible_timer > 0 or self.lives <= 0:
             return False
 

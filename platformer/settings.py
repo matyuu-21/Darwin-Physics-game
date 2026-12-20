@@ -89,6 +89,7 @@ shot_lifetime = 1.2
 max_shots = 3
 shot_width = 24
 shot_height = 12
+shot_damage = 5 #1 for normal 5 for testing
 
 checkpoint_color = (0, 200, 255)
 checkpoint_width = 40

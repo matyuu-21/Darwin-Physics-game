@@ -15,11 +15,11 @@
         4,
         5
     ],
-    "current_stage": 0,
+    "current_stage": 4,
     "best_ranks": {
         "classroom_1": "S",
         "classroom_2": "S",
-        "classroom_3": "C",
+        "classroom_3": "B",
         "outside_1": "B",
         "outside_2": "S",
         "outside_3": "B"

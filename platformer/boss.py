@@ -457,7 +457,7 @@ class Boss:
                 self.wave_hit = False
 
                 self.wave_direction = (
-                    1 if player.rect.cetnerx > self.rect.centerx else -1
+                    1 if player.rect.centerx > self.rect.centerx else -1
                 )
 
                 self.wave_x = self.rect.centerx
@@ -472,7 +472,7 @@ class Boss:
 
             if self.wave_gap_timer <= 0:
                 self.wave_x = self.rect.centerx
-                self.wave_y = self.ret.bottom - self.data["wave_height"]
+                self.wave_y = self.rect.bottom - self.data["wave_height"]
 
                 self.wave_hit = False
                 self.wave_active = True
@@ -511,7 +511,7 @@ class Boss:
                 self.wave_pulses_remaining -= 1
 
                 if self.wave_pulses_remaining > 0:
-                    self.wave_gap_tuiner = self.data["wave_gap"]
+                    self.wave_gap_timer = self.data["wave_gap"]
                     self.state = "wave_gap"
                 else:
                     self.state = "recover"
@@ -617,6 +617,9 @@ class Boss:
             self.state_timer = self.data["phase_shift_warning"]
 
             self.wave_active = False
+            self.wave_pulses_remaining = 0
+            self.wave_gap_timer = 0
+            self.wave_hit = False
             self.asymptote_zones = []
 
         if self.health <= 0:
@@ -2275,10 +2278,11 @@ class Boss:
     def draw_wave(self, screen, camera):
         if not self.wave_active:
             return
-        
+
         screen_x = round(
             self.wave_x - camera.x - self.data["wave_width"] / 2
         )
+
         screen_y = round(self.wave_y - camera.y)
 
         wave_height = self.data["wave_height"]

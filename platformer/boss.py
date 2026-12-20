@@ -116,6 +116,10 @@ class Boss:
         self.thunder_wave_rect = pygame.Rect(0, 0, 0, 0)
         self.thunder_wave_hit = False
 
+        self.thunder_wave_segments = []
+        self.thunder_wave_elapsed = 0
+        self.tempest_effect_timer = 0
+
         self.surge_direction = 1
 
         self.wind_timer = 0
@@ -263,7 +267,7 @@ class Boss:
             self.state_timer -= dt
 
             if self.boss_id == "boss_6":
-                self.tempest_defeat_elpased  += dt
+                self.tempest_defeat_elapsed  += dt
 
             if self.state_timer <= 0:
                 self.finished = True
@@ -1459,6 +1463,7 @@ class Boss:
             return
 
     def update_tempest(self, dt, player, tilemap):
+        self.tempest_effect_timer += dt
         self.tempest_move_timer -= dt
 
         if (
@@ -1541,6 +1546,9 @@ class Boss:
             )
 
         elif self.wind_cooldown <= 0:
+            self.wind_direction = random.choice([-1, 1])
+            self.wind_timer = random.uniform(0.8, 1.3)
+
             if self.tempest_final_phase:
                 self.wind_cooldown = random.uniform(0.8, 1.5)
             else:
@@ -1587,6 +1595,8 @@ class Boss:
                         0, 35
                     )
 
+                    self.tunder_wave_segments = []
+                    self.thunder_wave_elapsed = 0
                     self.thunder_wave_hit = False
 
                 elif attack == "surge":
@@ -1657,19 +1667,25 @@ class Boss:
             return
 
         if self.state == "thunder_pulse":
+            room_width = self.room_right - self.room_left
 
-            self.thunder_wave_rect.width += 850 * dt
+            self.thunder_wave_elapsed += dt
 
-            if (
-                not self.thunder_wave_hit
-                and self.thunder_wave_rect.colliderect(player.rect)
-            ):
-                player.take_hit(self.rect.centerx)
-                self.thunder_wave_hit = True
+            self.thunder_wave_rect.width += (room_width + 100) * dt
+            self.thunder_wave_segments = self.get_thunder_wave_segments()
+
+            if not self.thunder_wave_hit:
+                for segment in self.thunder_wave_segments:
+                    if segment.colliderect(player.rect):
+                        player.take_hit(self.rect.centerx)
+                        self.thunder_wave_hit = True
+                        break
 
             self.state_timer -= dt
 
             if self.state_timer <= 0:
+                self.thunder_wave_segments.clear()
+
                 if self.apocalypse_active:
                     self.apocalypse_active = False
 
@@ -1717,6 +1733,30 @@ class Boss:
                 )
 
             return
+
+    def get_thunder_wave_segments(self):
+        segments = []
+
+        segment_width = 72
+        gap_width = 84
+        spacing = segment_width + gap_width
+
+        wave_front = self.room_left + self.thunder_wave_rect.width
+
+        x = self.room_left
+
+        while x < wave_front and x < self.room_right:
+            segment = pygame.Rect(
+                round(x),
+                self.thunder_wave_rect.y,
+                segment_width,
+                self.thunder_wave_rect.height
+            )
+
+            segments.append(segment)
+            x += spacing
+
+        return segments
 
     def start_tempest_lightning(self, player, tilemap):
 
@@ -2008,16 +2048,6 @@ class Boss:
                 screen, (255, 190, 60), warning_rect, 3
             )
 
-        if self.state == "thunder_pulse":
-            wave_rect = camera.apply(self.thunder_wave_rect)
-
-            pygame.draw.rect(
-                screen, (100, 190, 255), wave_rect
-            )
-
-            pygame.draw.rect(
-                screen, (220, 245, 255), wave_rect, 2
-            )
 
         if self.state == "surge_warning":
             font = pygame.font.Font(None, 42)
@@ -2091,11 +2121,373 @@ class Boss:
                     3
                 )
 
+        self.draw_tempest_effects(screen, camera)
+
+    def draw_tempest_effects(self, screen, camera):
+        t = self.tempest_effect_timer
+
+        room_left = round(self.room_left - camera.x)
+        room_right = round(self.room_right - camera.x)
+
+        if self.wind_timer > 0:
+            wind_color = (115, 190, 255)
+
+            if self.tempest_final_phase:
+                wind_color = (190, 115, 255)
+
+            for i in range(13):
+                y = 110 + i * 55
+
+                travel = (t * 650 + i * 117) % (
+                    screen.get_width() + 200
+                )
+
+                if self.wind_direction > 0:
+                    x = room_left - 100 + travel
+                else:
+                    x = room_right + 100 - travel
+
+                length = 55 + (i % 3) * 25
+
+                end_x = x + self.wind_direction * length
+
+                points = [
+                    (round(x), y),
+                    (round(x + self.wind_direction * 18), y - 5),
+                    (round(end_x), y)
+                ]
+
+                pygame.draw.lines(
+                    screen, wind_color, False, points, 3
+                )
+
+                pygame.draw.line(
+                    screen, (220, 245, 255),
+                    (round(x), y + 3), (round(end_x), y + 3), 1
+                )
+
+            for i in range(7):
+                y = 150 + i * 90
+                x = room_left + (
+                    (t * 420 + i * 173) % max(1, room_right - room_left)
+                )
+
+                pygame.draw.line(
+                    screen, (185, 220, 255),
+                    (round(x), y),
+                    (round(x + self.wind_direction * 30), y - 8), 2
+                )
+
+        if self.state == "light_warning":
+            x = round(self.lightning_x - camera.x)
+            y = round(self.lightning_floor_y - camera.y)
+
+            pulse = 0.5 + abs(math.sin(t * 12)) * 0.5
+            radius = round(24 + pulse * 22)
+
+            pygame.draw.ellipse(
+                screen, (255, 205, 80),
+                (x - radius, y - 8, radius * 2, 16), 3
+            )
+
+            pygame.draw.ellipse(
+                screen, (255, 245, 180),
+                (x - radius // 2, y - 4, radius, 8), 2
+            )
+
+            for i in range(5):
+                offset = math.sin(t * 16 + i) * 9
+
+                pygame.draw.line(
+                    screen, (100, 175, 255),
+                    (round(x + offset), 80),
+                    (round(x - offset), y - 12), 2
+                )
+
+            pygame.draw.circle(
+                screen, (255, 255, 220),
+                (x, y), 7
+            )
+
+        elif self.state == "lightning_hazard":
+            hazard = self.lightning_rect.move(
+                -camera.x, -camera.y
+            )
+
+            pygame.draw.rect(
+                screen, (70, 145, 255),
+                hazard.inflate(18, 8), 3
+            )
+
+            for i in range(5):
+                x = hazard.left + 8 + i * 15
+
+                points = [
+                    (x, hazard.bottom),
+                    (x + 7, hazard.bottom - 22),
+                    (x - 5, hazard.bottom - 43),
+                    (x + 8, hazard.top + 20)
+                ]
+
+                pygame.draw.lines(
+                    screen, (105, 190, 255),
+                    False, points, 3
+                )
+
+                pygame.draw.lines(
+                    screen, (230, 250, 255),
+                    False, points, 1
+                )
+
+            pygame.draw.line(
+                screen, (245, 255, 255),
+                hazard.midtop, hazard.midbottom, 2
+            )
+
+        if self.state == "thunder_warning":
+            y = round(self.thunder_wave_rect.y - camera.y)
+
+            segment_width = 72
+            gap_width = 84
+            spacing = segment_width + gap_width
+
+            x = self.room_left
+
+            while x < self.room_right:
+                screen_x = round(x - camera.x)
+
+                warning_rect = pygame.Rect(
+                    screen_x, y, segment_width, 35
+                )
+
+                pygame.draw.rect(
+                    screen, (255, 175, 65),
+                    warning_rect, 2
+                )
+
+                pygame.draw.line(
+                    screen, (255, 225, 145),
+                    (screen_x + 8, y + 17),
+                    (screen_x + segment_width - 8, y + 17),
+                    2
+                )
+
+                x += spacing
+
+            gap_x = self.room_left + segment_width
+
+            while gap_x < self.room_right:
+                screen_x = round(gap_x - camera.x)
+
+                pygame.draw.line(
+                    screen, (100, 220, 255),
+                    (screen_x + 12, y + 17),
+                    (screen_x + gap_width - 12, y + 17), 2
+                )
+
+                gap_x += spacing
+
+        if self.state == "thunder_pulse":
+            for segment in self.thunder_wave_segments:
+                wave_rect = pygame.Rect(
+                    round(segment.x - camera.x),
+                    round(segment.y - camera.y),
+                    segment.width,
+                    segment.height
+                )
+
+                pygame.draw.rect(
+                    screen, (35, 100, 220),
+                    wave_rect.inflate(14, 12), 2
+                )
+
+                pygame.draw.rect(
+                    screen, (75, 165, 255),
+                    wave_rect.inflate(6, 6), 3
+                )
+
+                pygame.draw.rect(
+                    screen, (155, 205, 255),
+                    wave_rect
+                )
+
+                pygame.draw.rect(
+                    screen, (235, 250, 255),
+                    wave_rect, 2
+                )
+
+                points = []
+
+                for i in range(7):
+                    px = wave_rect.left + i * (
+                        wave_rect.width / 6
+                    )
+
+                    py = wave_rect.centery + math.sin(
+                        t * 18 + i * 1.7
+                    ) * 8
+
+                    points.append((round(px), round(py)))
+
+                pygame.draw.lines(
+                    screen, (255, 255, 255),
+                    False, points, 2
+                )
+
+                for i in range(3):
+                    spark_x = wave_rect.left + (
+                        (t * 90 + i * 29) % max(1, wave_rect.width)
+                    )
+
+                    spark_y = wave_rect.top - 5 - (
+                        i * 4
+                    )
+
+                    pygame.draw.circle(
+                        screen, (220, 245, 255),
+                        (round(spark_x), round(spark_y)), 3
+                    )
+
+        if self.state in ("surge_warning", "storm_surge"):
+            surge_color = (255, 190, 95)
+
+            if self.apocalypse_active:
+                surge_color = (220, 105, 190),
+
+                if self.apocalypse_active:
+                    surge_color = (220, 105, 190)
+
+                if self.state == "surge warning":
+                    pulse = 0.5 + abs(math.sin(t * 10)) * 0.5
+
+                    for i in range(5):
+                        y = 280 + i * 65
+                        pygame.draw.line(
+                            screen, surge_color,
+                            (room_left, y),
+                            (room_right, y),
+                            max(1, round(1 + pulse * 3))
+                        )
+                else:
+                    for i in range(15):
+                        y = 150 + i * 48
+
+                        travel = (t * 950 + i * 137) % (
+                            room_right - room_left + 250
+                        )
+
+                        if self.surge_direction > 0:
+                            x = room_left - 120 - travel
+                        else:
+                            x = room_right + 120 - travel
+
+                        length = 100 + (i % 3) * 35
+                        end_x = x + self.surge_direction * length
+
+                        points = [
+                            (round(x), y), 
+                            (round(x + self.surge_direction * 25), y - 8),
+                            (round(end_x), y)
+                        ]
+
+                        pygame.draw.lines(
+                            screen, surge_color, False, points, 4
+                        )
+
+                        pygame.draw.line(
+                            screen, (235, 245, 255),
+                            (round(x), y + 4),
+                            (round(end_x), y + 4), 1
+                        )
+            for cloud in self.charged_clouds:
+                cloud_rect = camera.apply(cloud["rect"])
+                cx, cy, = cloud_rect.center
+
+                if cloud["warning"] > 0:
+                    cloud_color = (145, 155, 190)
+                    edge_color = (220, 225, 255)
+                else:
+                    cloud_color = (65, 105, 190)
+                    edge_color = (125, 210, 255)
+
+                pygame.draw.ellipse(
+                    screen, (30, 40, 85),
+                    cloud_rect.inflate(12, 8)
+                )
+
+                pygame.draw.ellipse(
+                    screen, cloud_color, cloud_rect
+                )
+
+                pygame.draw.ellipse(
+                    screen, edge_color, cloud_rect, 3
+                )
+
+                for i in range(4):
+                    offset_x = -30 + i * 20
+
+                    pygame.draw.circle(
+                        screen, cloud_color,
+                        (cx + offset_x, cy - 10), 18
+                    )
+
+                pygame.draw.ellipse(
+                    screen, (190, 220, 255),
+                    (
+                        cloud_rect.left + 18,
+                        cloud_rect.top + 10,
+                        35, 10
+                    )
+                )
+
+                if cloud["warning"] <= 0:
+                    for i in range(3):
+                        start_x = cx - 25 + i * 25
+                        offset = math.sin(t * 14 + i) * 7
+
+                        points = [
+                            (start_x, cy + 5),
+                            (round(start_x + offset), cy + 17),
+                            (start_x - 7, cy + 27),
+                            (start_x + 4, cy + 40)
+                        ]
+
+                        pygame.draw.lines(
+                            screen, (90, 180, 255),
+                            False, points, 5
+                        )
+
+                        pygame.draw.lines(
+                            screen, (245, 255, 255),
+                            False, points, 2
+                        )
+
+            if self.apocalypse_active:
+                overlay = pygame.Surface(
+                    screen.get_size(), pygame.SRCALPHA
+                )
+
+                pulse = 18 + round(abs(math.sin(t * 5)) * 18)
+
+                overlay.fill((85, 25, 85, pulse))
+                screen.blit(overlay, (0, 0))
+
+                border = pygame.Rect(
+                    room_left, 0,
+                    room_right - room_left,
+                    screen.get_height()
+                )
+
+                pygame.draw.rect(
+                    screen, (210, 100, 190), 
+                    border, 4
+                )
+
     def draw_tempest_defeat(self, screen, camera):
         duration = max(0.01, settings.boss_defeat_time)
 
         progress = self.tempest_defeat_elapsed / duration
-        prgoress = max(0, min(1, progress))
+        progress = max(0, min(1, progress))
 
         screen_rect = camera.apply(self.rect)
         center_x, center_y = screen_rect.center
@@ -2185,7 +2577,7 @@ class Boss:
         )
 
         if progress > 0.78:
-            flash_progress = (progress - 0.78) // 0.22
+            flash_progress = (progress - 0.78) / 0.22
             flash_alpha = round(
                 220 * (1 - flash_progress)
             )

@@ -57,10 +57,12 @@ class Boss:
         self.wave_pulses_remaining = 0
         self.wave_gap_timer = 0
 
-        #
+        #b3p2
         self.asymptote_zones = []
         self.asymptote_timer = 0
         self.asymptote_hit = False
+
+        self.combined_attack_active = False
 
         self.slash_timer = 0
         self.slash_count = 0
@@ -284,6 +286,31 @@ class Boss:
                     if attack == "wave_warning":
                         self.state_timer = self.data["wave_warning"]
 
+                        self.combined_attack_active = (
+                            self.boss3_phase == 2
+                        )
+
+                        if self.combined_attack_active:
+                            self.asymptote_zones = []
+                            self.asymptote_hit = False
+
+                            zone_count = self.data["asymptote_count"]
+                            zone_width = self.data["asymptote_width"]
+
+                            room_width = self.room_right - self.room_left
+
+                            for i in range(zone_count):
+                                zone_x = self.room_left + (
+                                    room_width * (i + 1) / (zone_count + 1)
+                                )
+
+                                zone = pygame.Rect(
+                                    round(zone_x - zone_width / 2),
+                                    0, zone_width, tilemap.height_px
+                                )
+
+                                self.asymptote_zones.append(zone)
+
                     elif attack == "asymptote_warning":
                         self.state_timer = self.data["asymptote_warning"]
 
@@ -444,6 +471,16 @@ class Boss:
 
             return
 
+        if (
+            self.combined_attack_active
+            and self.state in ("wave", "wave_gap")
+            and not self.asymptote_hit
+        ):
+            for zone in self.asymptote_zones:
+                if zone.colliderect(player.rect):
+                    self.asymptote_hit = True
+                    break
+
         if self.state == "wave_warning":
             self.state_timer -= dt
 
@@ -514,6 +551,9 @@ class Boss:
                     self.wave_gap_timer = self.data["wave_gap"]
                     self.state = "wave_gap"
                 else:
+                    self.combined_attack_active = False
+                    self.asymptote_zones = []
+                    
                     self.state = "recover"
                     self.state_timer = self.data["recover_time"]
 
@@ -621,6 +661,7 @@ class Boss:
             self.wave_gap_timer = 0
             self.wave_hit = False
             self.asymptote_zones = []
+            self.combined_attack_active = False
 
         if self.health <= 0:
             self.state = "dead"
@@ -2291,16 +2332,25 @@ class Boss:
             wave_height *= 1.4
 
         wave_rect = pygame.Rect(
-            screen_x,
-            screen_y,
-            self.data["wave_width"],
-            round(wave_height)
+            screen_x, screen_y,
+            self.data["wave_width"], round(wave_height)
+        )
+
+        pygame.draw.rect(
+            screen, (180, 80, 240), wave_rect
+        )
+
+        pygame.draw.rect(
+            screen, (230, 180, 255), wave_rect, 3
         )
 
     def draw_asymptote(self, screen, camera):
-        if self.state not in (
-            "asymptote_warning",
-            "asymptote"
+        if self.combined_attack_active:
+            if self.state not in ("wave_warning", "wave", "wave_gap"):
+                return
+
+        elif self.state not in (
+            "asymptote_warning", "asymptote"
         ):
             return
 
@@ -2312,7 +2362,7 @@ class Boss:
                 zone.height
             )
 
-            if self.state == "asymptote_warning":
+            if self.state == ("asymptote_warning", "wave_warning"):
                 pygame.draw.rect(
                     screen, (255, 100, 100),
                     screen_rect, 3

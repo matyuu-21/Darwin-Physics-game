@@ -1338,7 +1338,8 @@ class Boss:
             pygame.draw.line(
                 screen, (190, 240, 250),
                 (round(mid_x), round(mid_y)),
-                round(end_x), round(end_y), 5
+                (round(end_x), round(end_y)),
+                5
             )
 
         for i in range(2):
@@ -2934,7 +2935,9 @@ class Boss:
             pygame.draw.line(
                 screen,
                 (115, 220, 255),
-                tip, 4
+                center,
+                (round(edge_x), round(edge_y)),
+                5
             )
 
         pygame.draw.circle(
@@ -2988,7 +2991,11 @@ class Boss:
 
             for i in range(9):
                 offset_y = -65 + i * 16
-                length = round(35 + speed_ratio * random.randint(45, 100))
+                length = round(
+                    35 + speed_ratio * (
+                        65 + math.sin(self.rotation_angle * 0.08 + i) * 20
+                    )
+                )
 
                 start_x = center[0] - direction * 15
                 end_x = start_x - direction * length
@@ -3137,18 +3144,13 @@ class Boss:
             x = wave["x"] - camera.x
             y = wave["y"] - camera.y
 
-            direction = wave["direction"]
             progress = wave.get("phase", 0)
             pulse = math.sin(progress * 0.15)
 
             width = 85 + round(pulse * 10)
-            height = 65 * + round(pulse * 8)
+            height = 65 + round(pulse * 8)
 
-            if direction > 0:
-                center_x = round(x)
-            else:
-                center_x = round(x)
-
+            center_x = round(x)
             center_y = round(y)
 
             wave_rect = pygame.Rect(
@@ -3188,7 +3190,7 @@ class Boss:
                         3
                     )
 
-                for i in range(8):
+            for i in range(8):
                     angle = math.radians(
                         i * 45 + progress * 2
                     )

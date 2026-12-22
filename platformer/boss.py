@@ -731,11 +731,11 @@ class Boss:
                     self.rect.left,
                     self.rect.bottom,
                     self.rect.width,
-                    settings.tiles * 8
+                    settings.tile * 8
                 )
 
                 floor_tiles = [
-                    tile for tile in tilemap.get_solids_tiles(probe_rect)
+                    tile for tile in tilemap.get_solid_tiles(probe_rect)
                     if tile.top >= self.rect.bottom
                     and tile.left < self.rect.right
                     and tile.right > self.rect.left
@@ -936,9 +936,18 @@ class Boss:
         screen_rect = camera.apply(self.rect)
         center = screen_rect.center
 
+        screen_width = screen.get_width()
+        screen_height = screen.get_height()
+
+        left = round(self.room_left - camera.x)
+        right = round(self.room_right - camera.x)
+        room_width = max(1, right - left)
+
+        t = self.hover_timer
+
         if self.state == "dead":
             duration = max(0.01, settings.boss_defeat_time)
-            progress = 1 - (self.state_timer / duration)
+            progress = 1 - (self.state_time / duration)
             progress = max(0, min(1, progress))
 
             particles = pygame.Surface(
@@ -948,13 +957,12 @@ class Boss:
 
             for i in range(24):
                 angle = (math.pi * 2 * i) / 24
-
                 distance = 15 + progress * 100
 
                 x = center[0] + math.cos(angle) * distance
                 y = center[1] + math.sin(angle) * distance
 
-                size = max(1, round  (7 * (1 - progress)))
+                size = max(1, round(7 * (1 - progress)))
                 alpha = round(255 * (1 - progress))
 
                 pygame.draw.circle(
@@ -968,75 +976,215 @@ class Boss:
             return
 
         if self.state in ("wind_warning", "wind_blast"):
-            left = round(self.room_left - camera.x)
-            right = round(self.room_right - camera.x)
+            warning = self.state == "wind_warning"
 
-            if self.state == "wind_warning":
-                wind_color = (150, 220, 190)
+            if warning:
+                wind_color = (180, 225, 170)
+                bright_color = (240, 255, 205)
                 line_width = 2
             else:
-                wind_color = (100, 255, 200)
+                wind_color = (75, 220, 190)
+                bright_color = (190, 255, 205)
                 line_width = 4
 
+            pulse = 0.5 + abs(math.sin(t * 8)) * 0.5
+
             for i in range(7):
-                y = center[1] - 55 + i * 18
+                y = center[i] - 65 + i * 21
 
                 pygame.draw.line(
                     screen,
                     wind_color,
-                    (left, y),
+                    (left, y)
                     (right, y),
                     line_width
                 )
 
-                arrow_x = right - 20 if self.attack_direction > 0 else left + 20
+                if not warning:
+                    pygame.draw.line(
+                        screen,
+                        bright_color,
+                        (left, y + 5),
+                        (right, y + 5),
+                        1
+                    )
 
-                arrow_points = [
-                    (arrow_x, y),
-                    (arrow_x - self.attack_direction * 15, y - 9),
-                    (arrow_x - self.attack_direction * 15, y + 9)
+            streak_count = 18 if not warning else 10
+
+            for i in range(streak_count):
+
+                y = 85 + i * 43
+
+                travel = (
+                    t * (650 if not warning else 230)
+                    + i * 127
+                ) % (room_width + 180)
+
+                if self.attack_direction > 0:
+                    x = left - 90 + travel
+                else:
+                    x = right + 90 - travel
+
+                length = 45 + (i % 4) * 22
+                end_x = x + self.attack_direction * length
+
+                pygame.draw.line(
+                    screen,
+                    wind_color,
+                    (round(x), y),
+                    (round(end_x), y - 8),
+                    3
+                )
+
+                pygame.draw.line(
+                    screen,
+                    bright_color,
+                    (round(x + self.attack_direction * 8), y -3),
+                    (round(end_x - self.attack_direction * 5), y - 11),
+                    1
+                )
+
+                arrow_x = round(end_x)
+
+                points = [
+                    (arrow_x, y - 8),
+                    (arrow_x - self.attack_direction * 12, y - 16),
+                    (arrow_x - self.attack_direction * 12, y)
                 ]
 
-                pygame.draw.polygon(
-                    screen, wind_color, arrow_points
+                pygame.draw.lines(
+                    screen, bright_color,
+                    False, points, 2
                 )
+
+            if warning:
+                radius = round(85 + pulse * 12)
+
+                pygame.draw.circle(
+                    screen, (190, 245, 185),
+                    center, radius, 3
+                )
+
+            else:
+                for i in range(3):
+                    radius = round(
+                        75 + ((t * 110 + i * 45) % 100)
+                    )
+
+                    pygame.draw.circle(
+                        screen,
+                        (100, 255, 220),
+                        center, radius, 2
+                    )
 
         if self.state in ("updraft_warning", "updraft"):
             half_width = self.data["updraft_width"] // 2
+            warning = self.state == "updraft_warning"
 
             for column_x in self.updraft_columns:
                 screen_x = round(column_x - camera.x)
 
-                if self.state == "updraft_warning":
+                if warning:
                     color = (180, 220, 180)
+                    bright_color = (235, 255, 190)
                 else:
-                    color = (70, 230, 170)
+                    color = (65, 220, 165)
+                    bright_color = (195, 255, 235)
+
+                column_rect = pygame.Rect(
+                    screen_x - half_width,
+                    0, 
+                    self.data["updraft_width"],
+                    screen_height
+                )
+
+                column_surface = pygame.Surface(
+                    column_rect.size,
+                    pygame.SRCALPHA
+                )
+
+                alpha = 28 if not warning else 12
+
+                pygame.draw.rect(
+                    column_surface,
+                    (75, 240, 180, alpha),
+                    column_surface.get_rect()
+                )
+
+                screen.blit(
+                    column_surface,
+                    column_rect.topleft
+                )
 
                 pygame.draw.rect(
                     screen,
                     color,
+                    column_rect,
+                    3
+                )
+
+                stream_count = 7
+
+                for i in range(stream_count):
+                    x = screen_x - half_width + 18 + i * 25
+
+                    travel = (t * 260 + i * 83) % (
+                        screen_height + 100
+                    )
+
+                    y = screen_height - travel
+
+                    if warning:
+                        y = screen_height - (i * 100)
+
+                    if -60 <= y <= screen_height + 30:
+                        pygame.draw.line(
+                            screen,
+                            bright_color,
+                            (x, round(y)),
+                            (x + 8, round(y - 38)),
+                            3
+                        )
+
+                        pygame.draw.line(
+                            screen,
+                            (240, 255, 255),
+                            (x + 3, round(y - 10)),
+                            (x + 9, round(y - 30)),
+                            1
+                        )
+
+                pulse = 0.5 + abs(math.sin(t * 9) * 0.5)
+
+                ground_y = screen_height - 35
+
+                pygame.draw.ellipse(
+                    screen,
+                    bright_color,
                     (
-                        screen_x - half_width,
-                        0,
-                        self.data["updraft_width"],
-                        screen.get_height()
+                        screen_x - round(half_width * pulse),
+                        ground_y - 8,
+                        round(self.data["updraft_Width"] * pulse),
+                        16
                     ),
                     3
                 )
 
-                if self.state == "updraft":
-                    for i in range(4):
-                        x = screen_x - 35 + i * 23
+                if not warning:
+                    for i in range(3):
+                        offset = (t * 130 + i * 35) % 100
 
-                        pygame.draw.line(
-                            screen, 
-                            (210, 255, 255),
-                            (x, screen.get_height() - 25),
-                            (x, screen.get_height() - 80),
-                            2
+                        pygame.draw.circle(
+                            screen,
+                            bright_color,
+                        (
+                            screen_x + round(math.sin(t * 5 + i) * 35),
+                            screen_height - round(offset)
+                        ),
+                        4
                         )
 
-        body_color = self.data["color"]
+        boss_color = self.data["color"]
 
         if self.hit_flash_timer > 0:
             body_color = (255, 255, 255)
@@ -1052,10 +1200,6 @@ class Boss:
         )
 
         pygame.draw.circle(
-            screen, (100, 210, 155), center, 54, 3
-        )
-
-        pygame.draw.circle(
             screen, body_color, center, radius
         )
 
@@ -1063,16 +1207,17 @@ class Boss:
             screen, (25, 85, 65), center, radius, 4
         )
 
-        shade_rect = pygame.Rect(
-            center[0] - 35, center[1] + 5, 70, 30
+        shade_rect = pygame.rect(
+            center[0] - 35, 
+            center[1] + 5,
+            70, 30
         )
 
-        pygame.draw.ellipse(
-            screen, (45, 135, 95), shade_rect
-        )
+        pygame.draw.ellipse(screen, (45, 135, 95), shade_rect)
 
         pygame.draw.ellipse(
-            screen, (175, 245, 190),
+            screen,
+            (175, 245, 190),
             (
                 center[0] - 23,
                 center[1] - 32,
@@ -1082,16 +1227,16 @@ class Boss:
 
         for offset in (-22, 22):
             pygame.draw.arc(
-                screen, 
+                screen,
                 (195, 255, 215),
                 (
                     center[0] + offset - 9,
-                    center[1] + 12,
-                    18, 16
+                    center[1] + 12, 
+                    18
                 ),
                 math.pi,
                 math.pi * 2,
-                2
+                2,
             )
 
         eye_y = center[1] - 9
@@ -1101,75 +1246,138 @@ class Boss:
             eye_x = center[0] + eye_offset
 
             pygame.draw.circle(
-                screen, (245, 255, 245),
+                screen,
+                (245, 255, 245),
                 (eye_x, eye_y),
                 9
             )
 
             pygame.draw.circle(
-                screen, (20, 45, 35),
+                screen, 
+                (20, 45, 35),
                 (
-                    eye_x + self.facing * 3, eye_y
+                    eye_x + self.facing * 3,
+                    eye_y
                 ),
                 4
             )
 
-            if self.state == "recover":
-                pygame.draw.circle(
-                    screen,
-                    (255, 240, 120),
-                    center, 55, 4
-                )
+        if self.setate == "recover":
+            pygame.draw.circle(
+                screen,
+                (255, 240, 120),
+                center,
+                55, 4
+            )
 
     def draw_rotation_effect(self, screen, camera):
         center = camera.apply(self.rect).center
+        time = self.rotation_angle
 
         if self.state == "rotation_warning":
-            pygame.draw.circle(
-                screen, 
-                (255, 190, 70),
-                center,
-                self.data["sweep_radius"],
-                3
+            progress = 1 - (
+                self.state_timer / self.data["rotation_warning"]
             )
+            progress = max(0, min(1, progress))
+
+            radius = round(self.data["sweep_radius"] * (0.65 + progress + 0.35))
+            pulse = round(5 + math.sin(time * 0.08) * 4)
+
+            pygame.draw.circle(
+                screen, (255, 155, 65), center, radius, 3
+            )
+
+            pygame.draw.circle(
+                screen, (255, 220, 130),
+                center, max(5, radius - pulse), 2
+            )
+
+            for i in range(8):
+                angle = math.radians(i * 45 + time * 0.2)
+                inner = radius - 12
+                outer = radius + 8
+
+                start = (
+                    round(center[0] + math.cos(angle) * inner),
+                    round(center[1] + math.sin(angle) * inner)
+                )
+
+                end = (
+                    round(center[0] + math.cos(angle) * outer),
+                    round(center[1] + math.sin(angle) * outer)
+                )
+
+                pygame.draw.line(
+                    screen, (255, 205, 105), start, end, 3
+                )
 
         blade_length = 105
-        blade_width = 15
 
         for i in range(4):
-            angle = math.radians(
-                self.rotation_angle + i * 90
-            )
+            angle = math.radians(time + i * 90)
 
             end_x = center[0] + math.cos(angle) * blade_length
             end_y = center[1] + math.sin(angle) * blade_length
 
+            mid_x = center[0] + math.cos(angle + 0.18) * 48
+            mid_y = center[1] + math.sin(angle + 0.18) * 48
+
             pygame.draw.line(
-                screen,
-                (100, 210, 235),
+                screen, (35, 85, 115),
                 center,
-                (int(end_x), int(end_y)),
-                blade_width
+                (round(end_x), round(end_y)),
+                22
             )
 
-            pygame.draw.circle(
-                screen,
-                (190, 240, 250),
-                (int(end_x), int(end_y)),
-                9
+            pygame.draw.line(
+                screen, (100, 210, 235),
+                center, (round(mid_x), round(mid_y)),
+                12
             )
 
-            pygame.draw.circle(
-                screen,
-                (45, 95, 125),
-                center, 25
+            pygame.draw.line(
+                screen, (190, 240, 250),
+                (round(mid_x), round(mid_y)),
+                round(end_x), round(end_y), 5
             )
 
-            pygame.draw.circle(
-                screen,
-                (180, 225, 240),
-                center, 12
+        for i in range(2):
+            ring_angle = math.radians(time * (0.7 if i == 0 else -0.9))
+            ring_width = 82 + i * 22
+            ring_height = 28 + i * 12
+
+            ring = pygame.Rect(
+                center[0] - ring_width,
+                center[1] - ring_height,
+                ring_width * 2,
+                ring_height * 2
             )
+
+            pygame.draw.ellipse(
+                screen,
+                (65, 166, 195),
+                ring, 3
+            )
+
+            for side in range(4):
+                angle = ring_angle + side * math.pi / 2
+                x = center[0] + math.cos(angle) * ring_width
+                y = center[1] + math.sin(angle) * ring_height
+
+                pygame.draw.circle(
+                    screen,
+                    (190, 245, 255),
+                    (round(x), round(y)),
+                    5
+                )
+
+        pygame.draw.circle(
+            screen, (30, 65, 85), center, 28
+        )
+
+        pygame.draw.circle(
+            screen, (175, 225, 240), center, 15
+        )
 
     def start_rush(self, player):
         self.state = "rush_warning"
@@ -1595,7 +1803,7 @@ class Boss:
                         0, 35
                     )
 
-                    self.tunder_wave_segments = []
+                    self.thunder_wave_segments = []
                     self.thunder_wave_elapsed = 0
                     self.thunder_wave_hit = False
 
@@ -2124,99 +2332,166 @@ class Boss:
         self.draw_tempest_effects(screen, camera)
 
     def draw_tempest_effects(self, screen, camera):
-        t = self.tempest_effect_timer
+        t = self.tempest_effect_timer 
 
         room_left = round(self.room_left - camera.x)
         room_right = round(self.room_right - camera.x)
+        room_width = max(1, room_right- room_left)
+
+        screen_width = screen.get_width()
+        screen_height = screen.get_height()
+
+        rain_color = (105, 145, 205)
+
+        if self.tempest_final_phase:
+            rain_color = (155, 125, 210)
+
+        rain_count = 65 if self.tempest_final_phase else 35
+
+        for i in range(rain_count):
+            x = (i * 83 + int(t * 260)) % (screen_width + 80) - 40
+            y = (i * 137 + int(t * 620)) % (screen_height + 80) - 40
+
+            pygame.draw.line(
+                screen,
+                rain_color,
+                (x, y),
+                (x - 9, y + 20),
+                2
+            )
 
         if self.wind_timer > 0:
-            wind_color = (115, 190, 255)
+            wind_color = (130, 205, 255)
 
             if self.tempest_final_phase:
-                wind_color = (190, 115, 255)
+                wind_color = (210, 145, 255)
 
-            for i in range(13):
-                y = 110 + i * 55
+            for i in range(17):
+                y = 90 + i * 45
 
-                travel = (t * 650 + i * 117) % (
-                    screen.get_width() + 200
-                )
+                travel = (t * 850 + i * 137) % (room_width + 220)
 
                 if self.wind_direction > 0:
-                    x = room_left - 100 + travel
+                    x = room_left - 110 + travel
                 else:
-                    x = room_right + 100 - travel
+                    x = room_right + 110 - travel
 
-                length = 55 + (i % 3) * 25
-
+                length = 65 + (i % 3) * 30
                 end_x = x + self.wind_direction * length
 
                 points = [
                     (round(x), y),
-                    (round(x + self.wind_direction * 18), y - 5),
+                    (
+                        round(x + self.wind_direction * 22),
+                        y - 7
+                    ),
                     (round(end_x), y)
                 ]
 
                 pygame.draw.lines(
-                    screen, wind_color, False, points, 3
+                    screen,
+                    wind_color,
+                    False,
+                    points, 3
                 )
 
                 pygame.draw.line(
-                    screen, (220, 245, 255),
-                    (round(x), y + 3), (round(end_x), y + 3), 1
+                    screen,
+                    (225, 245, 255),
+                    (round(x), y + 4),
+                    (round(end_x), y + 4),
+                    1
                 )
 
-            for i in range(7):
-                y = 150 + i * 90
-                x = room_left + (
-                    (t * 420 + i * 173) % max(1, room_right - room_left)
-                )
+            for i in range(9):
+                y = 130 + i * 75
+
+                travel = (
+                    t * 530 + i * 191
+                ) % (room_width + 160)
+
+                if self.wind_direction > 0:
+                    x = room_left - 80 + travel
+                else:
+                    x = room_right + 80 - travel
 
                 pygame.draw.line(
-                    screen, (185, 220, 255),
+                    screen,
+                    (185, 220, 255),
                     (round(x), y),
-                    (round(x + self.wind_direction * 30), y - 8), 2
+                    (
+                        round(x + self.wind_diretion * 42),
+                        y - 9
+                    ),
+                    2
                 )
 
-        if self.state == "light_warning":
+        if self.state == "lightning_warning":
             x = round(self.lightning_x - camera.x)
             y = round(self.lightning_floor_y - camera.y)
 
-            pulse = 0.5 + abs(math.sin(t * 12)) * 0.5
-            radius = round(24 + pulse * 22)
+            pulse = 0.5 + abs(math.sin(t * 14)) * 0.5
+            radius = round(25 + pulse * 25)
 
             pygame.draw.ellipse(
-                screen, (255, 205, 80),
-                (x - radius, y - 8, radius * 2, 16), 3
+                screen,
+                (255, 205, 75),
+                (x - radius, y - 9, radius * 2, 18), 3
             )
 
             pygame.draw.ellipse(
-                screen, (255, 245, 180),
+                screen,
+                (255, 245, 180),
                 (x - radius // 2, y - 4, radius, 8), 2
             )
 
             for i in range(5):
-                offset = math.sin(t * 16 + i) * 9
+                offset = math.sin(t * 18 + i * 1.4) * 13
 
-                pygame.draw.line(
-                    screen, (100, 175, 255),
-                    (round(x + offset), 80),
-                    (round(x - offset), y - 12), 2
+                points = [
+                    (round(x + offset), 65),
+                    (round(x - offset - 8), 100),
+                    (round(x + offset + 7), 135),
+                    (x, max(145, y - 15))
+                ]
+
+                pygame.draw.lines(
+                    screen,
+                    (105, 175, 255),
+                    False,
+                    points, 2
                 )
 
             pygame.draw.circle(
-                screen, (255, 255, 220),
+                screen,
+                (255, 255, 225),
                 (x, y), 7
             )
 
-        elif self.state == "lightning_hazard":
+        if self.state == "lightning_hazard":
             hazard = self.lightning_rect.move(
                 -camera.x, -camera.y
             )
 
             pygame.draw.rect(
-                screen, (70, 145, 255),
-                hazard.inflate(18, 8), 3
+                screen,
+                (65, 135, 255),
+                hazard.inflate(22, 12), 3
+            )
+
+            pygame.draw.ret(
+                screen,
+                (100, 185, 255),
+                hazard.inflate(22, 12),
+                3
+            )
+
+            pygame.draw.rect(
+                screen, (100, 185, 255), hazard
+            )
+
+            pygame.drwa.rect(
+                screen, (220, 245, 255), hazard, 2
             )
 
             for i in range(5):
@@ -2224,25 +2499,21 @@ class Boss:
 
                 points = [
                     (x, hazard.bottom),
-                    (x + 7, hazard.bottom - 22),
-                    (x - 5, hazard.bottom - 43),
-                    (x + 8, hazard.top + 20)
+                    (x + 7, hazard.bottom - 24),
+                    (x - 6, hazard.bottom - 47), 
+                    (x + 8, hazard.top + 15)
                 ]
 
                 pygame.draw.lines(
-                    screen, (105, 190, 255),
-                    False, points, 3
+                    screen,
+                    (90, 165, 255),
+                    False, points, 4
                 )
 
                 pygame.draw.lines(
-                    screen, (230, 250, 255),
-                    False, points, 1
+                    screen, (240, 250, 255),
+                    False, points, 2
                 )
-
-            pygame.draw.line(
-                screen, (245, 255, 255),
-                hazard.midtop, hazard.midbottom, 2
-            )
 
         if self.state == "thunder_warning":
             y = round(self.thunder_wave_rect.y - camera.y)
@@ -2253,20 +2524,24 @@ class Boss:
 
             x = self.room_left
 
-            while x < self.room_right:
+            while x < self.room_rightL:
                 screen_x = round(x - camera.x)
 
                 warning_rect = pygame.Rect(
-                    screen_x, y, segment_width, 35
+                    screen_x, 
+                    y, segment_width,
+                    35,
                 )
 
-                pygame.draw.rect(
-                    screen, (255, 175, 65),
-                    warning_rect, 2
+                pygame.drwa.rect(
+                    screen,
+                    (255, 175, 65),
+                    warning_rect, 3
                 )
 
                 pygame.draw.line(
-                    screen, (255, 225, 145),
+                    screen,
+                    (255, 235, 165),
                     (screen_x + 8, y + 17),
                     (screen_x + segment_width - 8, y + 17),
                     2
@@ -2280,9 +2555,10 @@ class Boss:
                 screen_x = round(gap_x - camera.x)
 
                 pygame.draw.line(
-                    screen, (100, 220, 255),
+                    screen,
+                    (100, 220, 255),
                     (screen_x + 12, y + 17),
-                    (screen_x + gap_width - 12, y + 17), 2
+                    (screen_x + gap_width - 12, y + 17), 3
                 )
 
                 gap_x += spacing
@@ -2292,27 +2568,26 @@ class Boss:
                 wave_rect = pygame.Rect(
                     round(segment.x - camera.x),
                     round(segment.y - camera.y),
-                    segment.width,
-                    segment.height
+                    segment.width, segment.height
                 )
 
                 pygame.draw.rect(
                     screen, (35, 100, 220),
-                    wave_rect.inflate(14, 12), 2
+                    wave_rect.inflate(16, 14),
+                    2
                 )
 
                 pygame.draw.rect(
-                    screen, (75, 165, 255),
-                    wave_rect.inflate(6, 6), 3
+                    screen, (75, 165, 255), wave_rect.inflate(7, 7), 3
                 )
 
                 pygame.draw.rect(
-                    screen, (155, 205, 255),
-                    wave_rect
+                    screen, (155, 205, 255), wave_rect
                 )
 
                 pygame.draw.rect(
-                    screen, (235, 250, 255),
+                    screen,
+                    (240, 250, 255),
                     wave_rect, 2
                 )
 
@@ -2323,15 +2598,19 @@ class Boss:
                         wave_rect.width / 6
                     )
 
-                    py = wave_rect.centery + math.sin(
+                    py = wave_rect.center + math.sin(
                         t * 18 + i * 1.7
-                    ) * 8
+                    ) * 8 
 
-                    points.append((round(px), round(py)))
+                    points.append(
+                        (round(px), round(py))
+                    )
 
                 pygame.draw.lines(
-                    screen, (255, 255, 255),
-                    False, points, 2
+                    screen,
+                    (255, 255, 255),
+                    False,
+                    points, 2
                 )
 
                 for i in range(3):
@@ -2339,9 +2618,7 @@ class Boss:
                         (t * 90 + i * 29) % max(1, wave_rect.width)
                     )
 
-                    spark_y = wave_rect.top - 5 - (
-                        i * 4
-                    )
+                    spark_y = wave_rect.top - 5 - i * 4
 
                     pygame.draw.circle(
                         screen, (220, 245, 255),
@@ -2349,139 +2626,144 @@ class Boss:
                     )
 
         if self.state in ("surge_warning", "storm_surge"):
-            surge_color = (255, 190, 95)
+            surge_color = (220, 105, 190)
 
-            if self.apocalypse_active:
-                surge_color = (220, 105, 190),
+            if self.state == "surge_warning":
+                pulse = 0.5 + abs(math.sin(t * 10)) * 0.5
 
-                if self.apocalypse_active:
-                    surge_color = (220, 105, 190)
+                for i in range(7):
+                    y = 230 + i * 65
 
-                if self.state == "surge warning":
-                    pulse = 0.5 + abs(math.sin(t * 10)) * 0.5
-
-                    for i in range(5):
-                        y = 280 + i * 65
-                        pygame.draw.line(
-                            screen, surge_color,
-                            (room_left, y),
-                            (room_right, y),
-                            max(1, round(1 + pulse * 3))
-                        )
-                else:
-                    for i in range(15):
-                        y = 150 + i * 48
-
-                        travel = (t * 950 + i * 137) % (
-                            room_right - room_left + 250
-                        )
-
-                        if self.surge_direction > 0:
-                            x = room_left - 120 - travel
-                        else:
-                            x = room_right + 120 - travel
-
-                        length = 100 + (i % 3) * 35
-                        end_x = x + self.surge_direction * length
-
-                        points = [
-                            (round(x), y), 
-                            (round(x + self.surge_direction * 25), y - 8),
-                            (round(end_x), y)
-                        ]
-
-                        pygame.draw.lines(
-                            screen, surge_color, False, points, 4
-                        )
-
-                        pygame.draw.line(
-                            screen, (235, 245, 255),
-                            (round(x), y + 4),
-                            (round(end_x), y + 4), 1
-                        )
-            for cloud in self.charged_clouds:
-                cloud_rect = camera.apply(cloud["rect"])
-                cx, cy, = cloud_rect.center
-
-                if cloud["warning"] > 0:
-                    cloud_color = (145, 155, 190)
-                    edge_color = (220, 225, 255)
-                else:
-                    cloud_color = (65, 105, 190)
-                    edge_color = (125, 210, 255)
-
-                pygame.draw.ellipse(
-                    screen, (30, 40, 85),
-                    cloud_rect.inflate(12, 8)
-                )
-
-                pygame.draw.ellipse(
-                    screen, cloud_color, cloud_rect
-                )
-
-                pygame.draw.ellipse(
-                    screen, edge_color, cloud_rect, 3
-                )
-
-                for i in range(4):
-                    offset_x = -30 + i * 20
-
-                    pygame.draw.circle(
-                        screen, cloud_color,
-                        (cx + offset_x, cy - 10), 18
+                    pygame.draw.line(
+                        screen, surge_color,
+                        (room_left, y),
+                        (room_right, y),
+                        max(1, round(1 + pulse * 3))
                     )
 
-                pygame.draw.ellipse(
-                    screen, (190, 220, 255),
-                    (
-                        cloud_rect.left + 18,
-                        cloud_rect.top + 10,
-                        35, 10
+            else:
+                for i in range(19):
+                    y = 110 + i * 40
+
+                    travel = (
+                        t * 950 + i * 137
+                    ) % (room_width + 250)
+
+                    if self.surge_direction > 0:
+                        x = room_left - 120 + travel
+                    else:
+                        x = room_right + 120 - travel
+
+                    length = 100 + (i % 3) * 35
+                    end_x = x + self.surge_direction * length
+
+                    points = [
+                        (round(x), y),
+                        (round(x + self.surge_direction * 25),
+                        y - 8),
+                        (round(end_x), y)
+                    ]
+
+                    pygame.draw.lines(
+                        screen, surge_color, False, points, 4
                     )
+
+                    pygame.draw.line(
+                        screen, 
+                        (235, 245, 255),
+                        (round(x), y + 4),
+                        (round(end_x), y + 4), 1
+                    )
+
+        for cloud in self.charged_clouds:
+            cloud_rect = camera.apply(cloud["rect"])
+            cx, cy = cloud_rect.center
+
+            cloud_color = (65, 105, 190)
+            edge_color = (125, 210, 255)
+
+            if cloud["warning"] > 0:
+                cloud_color = (145, 155, 190)
+                edge_color = (220, 225, 255)
+
+            pygame.draw.ellipse(
+                screen,
+                (30, 40, 85),
+                cloud_rect.inflate(12, 8)
+            )
+
+            pygame.draw.ellipse(
+                screen,
+                cloud_color,
+                cloud_rect, 3
+            )
+
+            for i in range(4):
+                offset_x = -30 + i * 20
+
+                pygame.draw.circle(
+                    screen,
+                    cloud_color,
+                    (cx + offset_x, cy - 10),
+                    18
                 )
 
-                if cloud["warning"] <= 0:
-                    for i in range(3):
-                        start_x = cx - 25 + i * 25
-                        offset = math.sin(t * 14 + i) * 7
-
-                        points = [
-                            (start_x, cy + 5),
-                            (round(start_x + offset), cy + 17),
-                            (start_x - 7, cy + 27),
-                            (start_x + 4, cy + 40)
-                        ]
-
-                        pygame.draw.lines(
-                            screen, (90, 180, 255),
-                            False, points, 5
-                        )
-
-                        pygame.draw.lines(
-                            screen, (245, 255, 255),
-                            False, points, 2
-                        )
-
-            if self.apocalypse_active:
-                overlay = pygame.Surface(
-                    screen.get_size(), pygame.SRCALPHA
+            pygame.draw.ellipse(
+                screen, (190, 220, 255),
+                (
+                    cloud_rect.left + 18, cloud_rect.top + 10,
+                    35, 10
                 )
+            )
 
-                pulse = 18 + round(abs(math.sin(t * 5)) * 18)
+            if cloud["warning"] <= 0:
+                for i in range(3):
+                    start_x = cx - 25 + i * 25
+                    offset = math.sin(t * 14 + i) * 7
 
-                overlay.fill((85, 25, 85, pulse))
-                screen.blit(overlay, (0, 0))
+                    points = [
+                        (start_x, cy + 5)
+                        (round(start_x + offset), cy + 17),
+                        (start_x - 7, cy + 27),
+                        (start_x + 4, cy + 40)
+                    ]
 
-                border = pygame.Rect(
-                    room_left, 0,
-                    room_right - room_left,
-                    screen.get_height()
-                )
+                    pygame.draw.lines(
+                        screen,
+                        (90, 180, 255),
+                        False, points, 5
+                    )
 
-                pygame.draw.rect(
-                    screen, (210, 100, 190), 
-                    border, 4
-                )
+                    pygame.draw.lines(
+                        screen,
+                        (245, 255, 255),
+                        False, points, 2
+                    )
+
+        if self.apocalypse_active:
+            overlay = pygame.Surface(
+                screen.get_size(),
+                pygame.SRCALPHA
+            )
+
+            pulse = 18 + round(abs(math.sin(t * 5)) * 18)
+
+            overlay.fill((85, 25, 85), pulse)
+            screen.blit(overlay, (0, 0))
+
+            border = pygame.Rect(
+                room_left, 
+                0,
+                room_width,
+                screen_height
+            )
+
+            pygame.draw.rect(
+                screen,
+                (210, 100, 190),
+                border,
+                4
+            )
 
     def draw_tempest_defeat(self, screen, camera):
         duration = max(0.01, settings.boss_defeat_time)
@@ -2614,113 +2896,312 @@ class Boss:
             )
 
     def draw_blades(self, screen, camera):
-        for blade in self.blades:
-            x = round(blade["x"] - camera.x)
-            y = round(blade["y"] - camera.y)
+        center = camera.apply(self.rect).center
+        time = self.rotation_angle
 
-            angle = math.radians(blade["angle"])
+        blade_length = 88
+        blade_width = 18
 
-            length = 22
-            width = 7
+        for i in range(4):
+            angle = math.radians(time + i * 90)
 
-            dx = math.cos(angle) * length
-            dy = math.sin(angle) * length
+            tip_x = center[0] + math.cos(angle) * blade_length
+            tip_y = center[1] + math.sin(angle) * blade_length
 
-            px = math.sin(angle) * width
-            py = math.cos(angle) * width
+            side_angle = angle + math.pi / 2
 
-            points = [
-                (round(x + dx), round(y + dy)),
-                (round(x - dx + px), round(y - dy + py)),
-                (round(x - dx - px), round(y - dy - py))
-            ]
+            base_left = (
+                round(center[0] + math.cos(side_angle) * blade_width),
+                round(center[1] + math.sin(side_angle) * blade_width)
+            )
+
+            base_right = (
+                round(center[0] - math.cos(side_angle) * blade_width),
+                round(center[1] - math.sin(side_angle) * blade_width)
+            )
+
+            tip = (round(tip_x), round(tip_y))
 
             pygame.draw.polygon(
                 screen,
-                (110, 220, 245),
-                points
+                (35, 75, 100),
+                [base_left, base_right, tip]
             )
 
-            pygame.draw.circle(
-                screen,
-                (230, 250, 255),
-                (round(x), round(y)),
-                5
-            )
-
-    def draw_shockwaves(self, screen, camera):
-        for wave in self.shockwaves:
-            center_x = round(wave["x"] - camera.x)
-            top_y = round(wave["y"] - camera.y)
-            height = self.data["shockwave_height"]
-
-            center_y = top_y + height // 2
-            phase = wave["phase"]
-
-            band_offsets = [-30, -15, 0, 15, 30]
-
-            for index, offset in enumerate(band_offsets):
-                points = []
-
-                for step in range(25):
-                    progress = step / 24
-                    y = top_y + progress * height
-
-                    wave_curve = math.sin(
-                        progress * math.pi * 3 + phase
-                    ) * 9
-
-                    x = center_x + offset + wave_curve
-
-                    points.append((round(x), round(y)))
-
-                pygame.draw.lines(
-                    screen,
-                    (35, 105, 155),
-                    False,
-                    points,
-                    8
-                )
-
-                pygame.draw.lines(
-                    screen,
-                    (75, 185, 235),
-                    False,
-                    points,
-                    4
-                )
-
-                if index in (0, 2, 4):
-                    pygame.draw.lines(
-                        screen,
-                        (185, 240, 255),
-                        False,
-                        points,
-                        2
-                    )
+            edge_x = center[0] + math.cos(angle + 0.12) * blade_length
+            edge_y = center[1] + math.sin(angle + 0.12) * blade_length
 
             pygame.draw.line(
                 screen,
-                (130, 220, 255),
-                (center_x - 35, center_y),
-                (center_x + 35, center_y),
+                (115, 220, 255),
+                tip, 4
+            )
+
+        pygame.draw.circle(
+            screen, (20, 45, 65), center, 25
+        )
+
+        pygame.draw.circle(
+            screen, (65, 155, 190), center, 19
+        )
+
+        pygame.draw.circle(
+            screen, (190, 240, 255), center, 8
+        )
+
+    def draw_rush_effect(self, screen, camera):
+        center = camera.apply(self.rect).center
+        direction = self.rush_direction
+
+        if self.state == "rush_warning":
+            progress = 1 - (
+                self.state_timer / self.data["rush_warning"]
+            )
+            progress = max(0, min(1, progress))
+
+            for i in range(5):
+                x = center[0] - direction * (35 + i * 24)
+                y = center[1] - 45 + i * 22
+
+                points = [
+                    (round(x), round(y)),
+                    (round(x + direction * 18), round(y - 12)),
+                    (round(x + direction * 18), round(y + 12))
+                ]
+
+                pygame.draw.lines(
+                    screen, (255, 175, 75),
+                    False, points, 3
+                )
+
+            pygame.draw.line(
+                screen, (255, 220, 125),
+                (center[0] - direction * 110, center[1]),
+                (center[0] + direction * 110, center[1]),
                 2
             )
 
-            for particle in range(7):
-                progress = particle / 6
-                y = round(top_y + progress * height)
+        elif self.state == "rush":
+            speed_ratio = min(
+                1, self.rush_speed / self.data["rush_max_speed"]
+            )
 
-                x = round(
-                    center_x + math.sin(progress * math.pi * 3 + phase) * 9
+            for i in range(9):
+                offset_y = -65 + i * 16
+                length = round(35 + speed_ratio * random.randint(45, 100))
+
+                start_x = center[0] - direction * 15
+                end_x = start_x - direction * length
+                y = center[1] + offset_y
+
+                pygame.draw.line(
+                    screen, (45, 120, 160),
+                    (start_x, y), (end_x, y), 5
                 )
 
-                pygame.draw.circle(
-                    screen,
-                    (190, 240, 255),
-                    (x, y),
-                    3
+                pygame.draw.line(
+                    screen, (150, 225, 245),
+                    (start_x, y), (end_x, y), 2
                 )
+
+            front_x = center[0] + direction * 78
+
+            pygame.draw.line(
+                screen, (210, 245, 255),
+                (front_x, center[1] - 55),
+                (front_x, center[1] + 55), 4 
+            )
+
+    def draw_deceleration_effect(self, screen, camera):
+        center = camera.apply(self.rect).center
+        direction = self.deceleration_direction
+
+        if self.state == "deceleration_warning":
+            progress = 1 - (
+                self.state_timer / self.data["deceleration_warning"]
+            )
+
+            progress = max(0, min(1, progress))
+
+            radius = round(35 + progress * 75)
+
+            pygame.draw.circle(
+                screen, (255, 185, 75),
+                center, radius, 3
+            )
+
+            for i in range(4):
+                x = center[0] - direction * (35 + i * 18)
+                y = center[1] - 42 + i * 28
+
+                pygame.draw.line(
+                    screen, (255, 205, 115),
+                    (round(x), round(y - 10)),
+                    (round(x), round(y + 10)),
+                    4
+                )
+
+            pygame.draw.circle(
+                screen, (255, 235, 175),
+                center, 8
+            )
+
+        elif self.state == "deceleration":
+            pulse = 1 + math.sin(self.state_timer * 30) * 0.15
+            radius = round(38 * pulse)
+
+            pygame.draw.circle(
+                screen, (100, 205, 240),
+                center, radius, 3
+            )
+
+    def draw_slipstream_wind(self, screen, camera):
+        if self.state not in (
+            "slipstream_warning", "slipstream"
+        ):
+            return
+
+        center = camera.apply(self.rect).center
+        direction = self.attack_direction
+
+        if self.state == "slipstream_warning":
+            color = (255, 205, 115)
+            alpha = 150
+            line_count = 5
+        else:
+            color = (115, 210, 245)
+            alpha = 255
+            line_count = 11
+
+        overlay = pygame.Surface(
+            screen.get_size(), pygame.SRCALPHA
+        )
+
+        room_left = round(self.room_left - camera.x)
+        room_right = round(self.room_right - camera.x)
+
+        for i in range(line_count):
+            y = center[1] - 105 + i * 21
+
+            start_x = room_left
+            end_x = room_right
+
+            points = []
+
+            for step in range(13):
+                progress = step / 12
+                x = start_x + (end_x - start_x) * progress
+
+                sway = math.sin(
+                    progress * math.pi * 5
+                    + self.rotation_angle * 0.04 + i
+                ) * 9
+
+                points.append((
+                    round(x),
+                    round(y + sway)
+                ))
+
+            pygame.draw.lines(
+                overlay,
+                (*color, alpha),
+                False, points,
+                3 if self.state == "slipstream" else 2
+            )
+
+            for arrow in range(5):
+                x = start_x + (end_x - start_x) * (arrow + 1) / 6
+                x = round(x)
+                arrow_y = round(y)
+
+                tip_x = x + direction * 12
+
+                pygame.draw.line(
+                    overlay, (*color, alpha),
+                    (x, arrow_y - 6),
+                    (tip_x, arrow_y),
+                    2
+                )
+
+                pygame.draw.line(
+                    overlay, (*color, alpha),
+                    (x, arrow_y + 6), 
+                    (tip_x, arrow_y),
+                    2
+                )
+
+        screen.blit(overlay, (0, 0))
+
+    def draw_shockwaves(self, screen, camera):
+        for wave in self.shockwaves:
+            x = wave["x"] - camera.x
+            y = wave["y"] - camera.y
+
+            direction = wave["direction"]
+            progress = wave.get("phase", 0)
+            pulse = math.sin(progress * 0.15)
+
+            width = 85 + round(pulse * 10)
+            height = 65 * + round(pulse * 8)
+
+            if direction > 0:
+                center_x = round(x)
+            else:
+                center_x = round(x)
+
+            center_y = round(y)
+
+            wave_rect = pygame.Rect(
+                center_x - width,
+                center_y - height,
+                width * 2,
+                height * 2
+            )
+
+            pygame.draw.ellipse(
+                screen,
+                (45, 145, 190),
+                wave_rect, 4
+            )
+
+            inner_rect = wave_rect.inflate(-24, -18)
+
+            pygame.draw.ellipse(
+                screen,
+                (115, 220, 245),
+                inner_rect, 
+                3
+            )
+
+            for i in range(3):
+                offset = (i - 1) * 18
+                band_y = center_y + offset
+
+                band_width = width - abs(offset)
+
+                if band_width > 0:
+                    pygame.draw.line(
+                        screen,
+                        (175, 240, 255),
+                        (center_x - band_width, band_y),
+                        (center_x + band_width, band_y),
+                        3
+                    )
+
+                for i in range(8):
+                    angle = math.radians(
+                        i * 45 + progress * 2
+                    )
+
+                    particle_x = center_x + math.cos(angle) * width
+                    particle_y = center_y + math.sin(angle) * height
+
+                    pygame.draw.circle(
+                        screen,
+                        (190, 245, 255),
+                        (round(particle_x), round(particle_y)),
+                        3
+                    )
 
     def start_rotation_attack(self):
         self.state = "rotation_warning"
@@ -2731,6 +3212,12 @@ class Boss:
         self.blades.clear()
 
     def draw_slipstream(self, screen, camera):
+        if self.state != "dead":
+            return
+
+        if self.defeat_sink_y is None:
+            return
+
         start_y = self.defeat_sink_y - 150
 
         progress = (
@@ -2742,7 +3229,9 @@ class Boss:
         boss_rect = camera.apply(self.rect)
         center = boss_rect.center
 
-        radius = max(3, round(76, * (1 - progress * 0.65)))
+        radius = max(
+            3, round(76 * (1 - progress * 0.65))
+        )
 
         alpha = round(255 * (1 - progress))
 
@@ -2751,7 +3240,9 @@ class Boss:
         )
 
         for i in range(3):
-            ring_progress = min(1, progress * 1.5 + i * 0.18)
+            ring_progress = min(
+                1, progress * 1.5 + i * 0.18
+            )
 
             ring_radius = round(
                 35 + ring_progress * 125
@@ -2762,13 +3253,15 @@ class Boss:
             )
 
             pygame.draw.ellipse(
-                effect, 
+                effect,
                 (75, 185, 235, ring_alpha),
                 (
                     center[0] - ring_radius,
                     center[1] - ring_radius // 2,
-                    ring_radius * 2, ring_radius
-                ), 4
+                    ring_radius * 2,
+                    ring_radius
+                ),
+                4
             )
 
         pygame.draw.circle(
@@ -2777,11 +3270,13 @@ class Boss:
         )
 
         pygame.draw.circle(
-            effect, (105, 155, 175, alpha), center, max(2, round(radius * 0.88)), 7
+            effect, (105, 155, 175, alpha),
+            center, max(2, round(radius * 0.88)), 6
         )
 
         pygame.draw.circle(
-            effect, (55, 105, 130, alpha), center, max(2, round(radius * 0.63))
+            effect, (55, 105, 130, alpha),
+            center, max(2, round(radius * 0.63))
         )
 
         for i in range(6):
@@ -2798,100 +3293,26 @@ class Boss:
             pygame.draw.line(
                 effect, (120, 205, 255, alpha),
                 (round(start_x), round(start_y)),
-                (round, (end_x), round(end_y)), 5
-            )
-
-        pygame.draw.circle(
-            effect, (175, 225, 235, alpha),
-            center, max(1, round(8 * (1 - progress)))
-        )
-
-        floor_screen_y = round(self.defeat_sink_y - camera.y)
-
-        visible_area = pygame.Rect(
-            0, 0, screen.get_width(), max(0, floor_screen_y)
-        )
-
-        screen.blit(
-            effect, (0, 0), visible_area
-        )
-    
-    def draw_slipstream(self, screen, camera):
-        boss_rect = camera.apply(self.rect)
-        center = boss_rect.center
-
-        pygame.draw.circle(
-            screen,
-            (35, 65, 85),
-            center, 
-            76
-        )
-
-        pygame.draw.circle(
-            screen,
-            (105, 155, 175),
-            center,
-            68,
-            8
-        )
-
-        pygame.draw.circle(
-            screen,
-            (55, 105, 130),
-            center,
-            48
-        )
-
-        for i in range(6):
-            angle = math.radians(
-                self.rotation_angle + i * 60
-            )
-
-            start_x = center[0] + math.cos(angle) * 12
-            start_y = center[1] + math.sin(angle) * 12
-
-            end_x = center[0] + math.cos(angle + 0.5) * 43
-            end_y = center[1] + math.sin(angle + 0.5) * 43
-
-            pygame.draw.line(
-                screen,
-                (120, 205, 255),
-                (int(start_x), int(start_y)),
-                (int(end_x), int(end_y)),
-                10
-            )
-
-        pygame.draw.circle(
-            screen,
-            (30, 65, 85),
-            center,
-            17
-        )
-
-        pygame.draw.circle(
-            screen,
-            (175, 225, 235),
-            center,
-            8
-        )
-
-        for i in range(4):
-            angle = math.radians(i * 90 + 45)
-
-            light_x = center[0] + math.cos(angle) * 58
-            light_y = center[1] + math.sin(angle) * 58
-
-            light_color = (255, 185, 65)
-
-            if self.state in ("rush", "rotation"):
-                light_color = (255, 75, 65)
-
-            pygame.draw.circle(
-                screen,
-                light_color,
-                (int(light_x), int(light_y)),
+                (round(end_x), round(end_y)),
                 5
             )
+
+            pygame.draw.circle(
+                effect, (175, 225, 235, alpha),
+                center, max(1, round(8 * (1 - progress)))
+            )
+
+            floor_screen_y = round(
+                self.defeat_sink_y - camera.y
+            )
+
+            visible_area = pygame.Rect(
+                0, 0,
+                screen.get_width(),
+                max(0, floor_screen_y)
+            )
+
+            screen.blit(effect, (0, 0), visible_area)
 
     def draw_slash(self, screen, camera):
         if self.state not in ("slash_warning", "slash"):
@@ -3195,6 +3616,16 @@ class Boss:
 
             if self.state in ("rotation_warning", "rotation"):
                 self.draw_rotation_effect(screen, camera)
+
+            if self.state in ("rush_warning", "rush"):
+                self.draw_rush_effect(screen, camera)
+
+            if self.state in (
+                "deceleration_warning", "deceleration"
+            ):
+                self.draw_deceleration_effect(screen, camera)
+
+            self.draw_slipstream_wind(screen, camera)
 
             return
         

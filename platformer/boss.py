@@ -936,7 +936,6 @@ class Boss:
         screen_rect = camera.apply(self.rect)
         center = screen_rect.center
 
-        screen_width = screen.get_width()
         screen_height = screen.get_height()
 
         left = round(self.room_left - camera.x)
@@ -2310,7 +2309,7 @@ class Boss:
 
             pygame.draw.ellipse(
                 screen, 
-                (210, 235, 255),
+                cloud_color,
                 cloud_rect,
                 2
             )
@@ -2481,7 +2480,7 @@ class Boss:
                 hazard.inflate(22, 12), 3
             )
 
-            pygame.draw.ret(
+            pygame.draw.rect(
                 screen,
                 (100, 185, 255),
                 hazard.inflate(22, 12),
@@ -2492,7 +2491,7 @@ class Boss:
                 screen, (100, 185, 255), hazard
             )
 
-            pygame.drwa.rect(
+            pygame.draw.rect(
                 screen, (220, 245, 255), hazard, 2
             )
 
@@ -2526,7 +2525,7 @@ class Boss:
 
             x = self.room_left
 
-            while x < self.room_rightL:
+            while x < self.room_right:
                 screen_x = round(x - camera.x)
 
                 warning_rect = pygame.Rect(
@@ -2535,7 +2534,7 @@ class Boss:
                     35,
                 )
 
-                pygame.drwa.rect(
+                pygame.draw.rect(
                     screen,
                     (255, 175, 65),
                     warning_rect, 3
@@ -2696,7 +2695,7 @@ class Boss:
 
             pygame.draw.ellipse(
                 screen,
-                cloud_color,
+                edge_color,
                 cloud_rect, 3
             )
 
@@ -2724,7 +2723,7 @@ class Boss:
                     offset = math.sin(t * 14 + i) * 7
 
                     points = [
-                        (start_x, cy + 5)
+                        (start_x, cy + 5),
                         (round(start_x + offset), cy + 17),
                         (start_x - 7, cy + 27),
                         (start_x + 4, cy + 40)
@@ -2750,7 +2749,7 @@ class Boss:
 
             pulse = 18 + round(abs(math.sin(t * 5)) * 18)
 
-            overlay.fill((85, 25, 85), pulse)
+            overlay.fill((85, 25, 85, pulse))
             screen.blit(overlay, (0, 0))
 
             border = pygame.Rect(

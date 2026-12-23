@@ -11,7 +11,6 @@ class GameplayScene(Scene):
         #pipe
         self.pipe_entry_requested = False
         self.pipe_entering = False
-        self.pipe_entry_timer = 0
         self.active_pipe = None
         self.used_pipes = set()
 
@@ -56,7 +55,6 @@ class GameplayScene(Scene):
             
         if self.pipe_entering:
             player = game.player
-            self.pipe_entry_timer += dt
 
             player.vel.x = 0
             player.vel.y = 0
@@ -141,7 +139,6 @@ class GameplayScene(Scene):
                         self.used_pipes.add(pipe_id)
                         
                         self.pipe_entering = True
-                        self.pipe_entry_timer = 0
                         self.active_pipe = pipe_rect
 
                         game.player.vel.x = 0

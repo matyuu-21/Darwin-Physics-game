@@ -19,7 +19,7 @@ class BossRoom:
         self.state_timer = 0
 
         self.intro_alpha = 0
-        self.into_elapsed = 0
+        self.intro_elapsed = 0
         self.intro_tag_font = pygame.font.Font(None, 26)
 
         self.intro_font = pygame.font.Font(None, 42)
@@ -143,9 +143,6 @@ class BossRoom:
 
         if self.state in ("entrance", "fight", "cleared"):
             self.boss.draw(screen, camera)
-
-            if self.boss.boss_id == "boss_6" and self.boss.state != "dead":
-                self.boss.draw_tempest_overlays(screen, camera)
 
         self.draw_intro(screen)
 

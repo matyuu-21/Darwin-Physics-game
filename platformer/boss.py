@@ -117,7 +117,6 @@ class Boss:
         self.thunder_wave_hit = False
 
         self.thunder_wave_segments = []
-        self.thunder_wave_elapsed = 0
         self.tempest_effect_timer = 0
 
         self.surge_direction = 1
@@ -1673,6 +1672,7 @@ class Boss:
 
     def update_tempest(self, dt, player, tilemap):
         self.tempest_effect_timer += dt
+        self.hover_timer += dt
         self.tempest_move_timer -= dt
 
         if (
@@ -1805,7 +1805,6 @@ class Boss:
                     )
 
                     self.thunder_wave_segments = []
-                    self.thunder_wave_elapsed = 0
                     self.thunder_wave_hit = False
 
                 elif attack == "surge":
@@ -1877,8 +1876,6 @@ class Boss:
 
         if self.state == "thunder_pulse":
             room_width = self.room_right - self.room_left
-
-            self.thunder_wave_elapsed += dt
 
             self.thunder_wave_rect.width += (room_width + 100) * dt
             self.thunder_wave_segments = self.get_thunder_wave_segments()
@@ -2185,7 +2182,7 @@ class Boss:
                     2
                 )
 
-        if self.state == "lightning_strike":
+        if self.state == "lightning_hazard":
                 marker_x = round(self.lightning_x - camera.x)
                 marker_y = round(self.lightning_floor_y - camera.y)
 
@@ -2767,6 +2764,7 @@ class Boss:
             )
 
     def draw_tempest_defeat(self, screen, camera):
+
         duration = max(0.01, settings.boss_defeat_time)
 
         progress = self.tempest_defeat_elapsed / duration
@@ -2877,7 +2875,6 @@ class Boss:
 
         screen.blit(overlay, (0, 0))
 
-    def draw_tempest_overlays(self, screen, camera):
 
         if self.state == "lightning_warning":
 
@@ -2895,7 +2892,7 @@ class Boss:
                 marker_rect,
                 3
             )
-
+            
     def draw_blades(self, screen, camera):
         center = camera.apply(self.rect).center
         time = self.rotation_angle

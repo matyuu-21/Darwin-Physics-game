@@ -947,7 +947,7 @@ class Boss:
 
         if self.state == "dead":
             duration = max(0.01, settings.boss_defeat_time)
-            progress = 1 - (self.state_time / duration)
+            progress = 1 - (self.state_timer / duration)
             progress = max(0, min(1, progress))
 
             particles = pygame.Surface(
@@ -990,12 +990,12 @@ class Boss:
             pulse = 0.5 + abs(math.sin(t * 8)) * 0.5
 
             for i in range(7):
-                y = center[i] - 65 + i * 21
+                y = center[1] - 65 + i * 21
 
                 pygame.draw.line(
                     screen,
                     wind_color,
-                    (left, y)
+                    (left, y),
                     (right, y),
                     line_width
                 )
@@ -1164,7 +1164,7 @@ class Boss:
                     (
                         screen_x - round(half_width * pulse),
                         ground_y - 8,
-                        round(self.data["updraft_Width"] * pulse),
+                        round(self.data["updraft_width"] * pulse),
                         16
                     ),
                     3
@@ -1185,6 +1185,7 @@ class Boss:
                         )
 
         boss_color = self.data["color"]
+        body_color = boss_color
 
         if self.hit_flash_timer > 0:
             body_color = (255, 255, 255)
@@ -1207,7 +1208,7 @@ class Boss:
             screen, (25, 85, 65), center, radius, 4
         )
 
-        shade_rect = pygame.rect(
+        shade_rect = pygame.Rect(
             center[0] - 35, 
             center[1] + 5,
             70, 30
@@ -1232,7 +1233,7 @@ class Boss:
                 (
                     center[0] + offset - 9,
                     center[1] + 12, 
-                    18
+                    18, 12
                 ),
                 math.pi,
                 math.pi * 2,
@@ -1262,7 +1263,7 @@ class Boss:
                 4
             )
 
-        if self.setate == "recover":
+        if self.state == "recover":
             pygame.draw.circle(
                 screen,
                 (255, 240, 120),
@@ -1446,7 +1447,7 @@ class Boss:
                 wave_rect.colliderect(player.rect)
                 and not wave["hit_player"]
             ):
-                player.take_hit(self.rect.centerx)
+                player.take_hit(wave["x"])
                 wave["hit_player"] = True
 
             if (
@@ -2421,7 +2422,7 @@ class Boss:
                     (185, 220, 255),
                     (round(x), y),
                     (
-                        round(x + self.wind_diretion * 42),
+                        round(x + self.wind_direction * 42),
                         y - 9
                     ),
                     2
@@ -3299,22 +3300,22 @@ class Boss:
                 5
             )
 
-            pygame.draw.circle(
-                effect, (175, 225, 235, alpha),
-                center, max(1, round(8 * (1 - progress)))
-            )
+        pygame.draw.circle(
+            effect, (175, 225, 235, alpha),
+            center, max(1, round(8 * (1 - progress)))
+        )
 
-            floor_screen_y = round(
-                self.defeat_sink_y - camera.y
-            )
+        floor_screen_y = round(
+            self.defeat_sink_y - camera.y
+        )
 
-            visible_area = pygame.Rect(
-                0, 0,
-                screen.get_width(),
-                max(0, floor_screen_y)
-            )
+        visible_area = pygame.Rect(
+            0, 0,
+            screen.get_width(),
+            max(0, min(screen.get_height(), floor_screen_y))
+        )
 
-            screen.blit(effect, (0, 0), visible_area)
+        screen.blit(effect, (0, 0), visible_area)
 
     def draw_slash(self, screen, camera):
         if self.state not in ("slash_warning", "slash"):

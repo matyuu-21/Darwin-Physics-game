@@ -890,9 +890,12 @@ class Boss:
             return
 
     def spawn_charged_cloud(self, tilemap):
+        if len(self.charged_clouds) >= 3:
+            return
+
         cloud_x = random.randint(
             self.room_left + 60,
-            self.room_right - 60
+            self.room_right - 170
         )
 
         cloud_y = random.randint(
@@ -924,7 +927,7 @@ class Boss:
                 not cloud["hit"]
                 and cloud["rect"].colliderect(player.rect)
             ):
-                player.take_hit(self.rect.centerx)
+                player.take_hit(cloud["rect"].centerx)
                 cloud["hit"] = True
 
     def draw_updraft(self, screen, camera):

@@ -125,7 +125,7 @@ class BossRoom:
                 player.rect.bottom = self.boss.rect.top
                 player.pos.y = float(player.rect.y)
                 
-                player.vel.y = settings.boss_stomp_bounce
+                player.vel.y = -settings.boss_stomp_bounce
                 player.on_ground = False
                 
                 self.boss.take_damage(settings.boss_stomp_damage)

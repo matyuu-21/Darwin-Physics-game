@@ -27,7 +27,7 @@ class PowerUpManager:
             if not powerup.collected
         ]
 
-    def collect(self, player, tilemap):
+    def collect(self, player, tilemap, blocks=None):
         collected = []
 
         for powerup in self.powerups:

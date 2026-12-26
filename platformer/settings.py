@@ -73,6 +73,8 @@ enemy_active_margin = 400
 stomp_bounce = 650
 stomp_bounce_held = 900
 stomp_forgiveness = 16
+boss_stomp_damage = 2
+boss_stomp_bounce = 900
 enemy_squash_time = 0.25
 
 starting_lives = 3

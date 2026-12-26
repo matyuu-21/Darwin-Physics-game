@@ -87,7 +87,7 @@ class Tilemap:
                     self.spawns.append(("E", col, row))
                     self.tiles[row][col] = "."
 
-                elif tile in "?HSJDR":
+                elif tile in "?HSJDRM":
                     self.spawns.append((tile, col, row))
                     self.tiles[row][col] = "."
 

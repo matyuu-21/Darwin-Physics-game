@@ -110,7 +110,27 @@ class BossRoom:
                     self.boss.take_damage(damage)
 
             # The boss only hurts Darwin during dangerous states.
-            if (
+            boss_stomped = (
+                self.boss.boss_id in ("boss_1", "boss_2")
+                and self.boss.state not in (
+                    "dormant", "entering", "dead"
+                )
+                and player.vel.y > 0
+                and player.prev_bottom <= (
+                    self.boss.rect.top + settings.stomp_forgiveness
+                ) and player.rect.colliderect(self.boss.rect)
+            )
+            
+            if boss_stomped:
+                player.rect.bottom = self.boss.rect.top
+                player.pos.y = float(player.rect.y)
+                
+                player.vel.y = settings.boss_stomp_bounce
+                player.on_ground = False
+                
+                self.boss.take_damage(settings.boss_stomp_damage)
+            
+            elif (
                 self.boss.hurts_player()
                 and player.rect.colliderect(self.boss.rect)
             ):

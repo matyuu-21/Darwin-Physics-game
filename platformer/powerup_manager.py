@@ -33,17 +33,17 @@ class PowerUpManager:
         for powerup in self.powerups:
             if not powerup.active:
                 continue
-                
+            
             if not player.rect.colliderect(powerup.rect):
                 continue
-                
+            
             if powerup.type == "M":
-                if not player.cam_grow(tilemap):
+                if not player.can_grow(tilemap, blocks):
                     continue
             
             powerup.collected = True
             collected.append(powerup.type)
-            
+        
         return collected
 
     def draw(self, screen, camera):

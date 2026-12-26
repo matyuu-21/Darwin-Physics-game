@@ -35,7 +35,7 @@ class Player:
         self.hit_ceiling = False
         self.hit_block = None
         
-        self.grown = None
+        self.grown = False
 
     def set_planet(self, name):
         name = name.upper()
@@ -44,34 +44,41 @@ class Player:
             self.planet_name = name
             self.gravity_scale = settings.PLANETS[name]
     
-    def can_grow(self, tilemap):
+    def can_grow(self, tilemap, blocks=None):
         if self.grown:
             return True
-
+        
         test_rect = self.rect.copy()
         test_rect.height = settings.grown_player_height
-        test_rect.height = self.rect.bottom
+        test_rect.bottom = self.rect.bottom
         
         for tile_rect in tilemap.get_solid_tiles(test_rect):
             if test_rect.colliderect(tile_rect):
                 return False
+        
+        if blocks is not None:
+            for block in blocks:
+                if test_rect.colliderect(block["rect"]):
+                    return False
+        
+        return True
     
     def set_grown(self, grown):
         if self.grown == grown:
             return
-
-        bottom = self.rect.bottom
         
+        bottom = self.rect.bottom
         self.grown = grown
         
-        if self.grown:
+        if grown:
             self.rect.height = settings.grown_player_height
         else:
-            self.rect.height = settings.player.height
-        
+            self.rect.height = settings.player_height
+            
         self.rect.bottom = bottom
         self.pos.y = float(self.rect.y)
-
+        self.prev_bottom = bottom
+    
     def respawn(self, spawn_point):
         self.pos.update(spawn_point)
         self.vel.update(0,0)
@@ -112,7 +119,7 @@ class Player:
             self.set_grown(False)
             return True
 
-        self.lives = -1
+        self.lives -= 1
         return True
     
     def handle_event(self, event):

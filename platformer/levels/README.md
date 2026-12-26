@@ -20,6 +20,7 @@ Each character represents a tile, object, spawn point, or gameplay element.
 | `J` | Super jump power-up |
 | `D` | Double score power-up |
 | `R` | Rainbow power-up |
+| `M` | Growth power-up |
 | `K` | Checkpoint |
 | `G` | Goal |
 | `B` | Boss room entrance |

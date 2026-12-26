@@ -151,7 +151,7 @@ class GameplayScene(Scene):
         game.block_manager.update(dt)
         game.powerup_manager.update(dt)
 
-        collected_powerups = game.powerup_manager.collect(game.player, game.tilemap)
+        collected_powerups = game.powerup_manager.collect(game.player, game.tilemap, game.block_manager.blocks)
 
         for powerup_type in collected_powerups:
             if powerup_type == "H":

@@ -99,13 +99,23 @@ class BossRoom:
         if self.state == "fight":
             self.boss.update(dt, player, tilemap, projectile_manager)
 
-            # Check whether Darwin's projectiles hit the boss.
-            if (
+            if self.boss.base_boss_id == "boss_3":
+                if self.boss.state == "recover":
+                    target_rect = self.boss.get_weak_point_rect()
+                else:
+                    target_rect = self.boss.rect
+                
+                damage = projectile_manager.check_hit(target_rect)
+                
+                if damage > 0:
+                    self.boss.take_damage(damage)
+            
+            elif(
                 self.boss.boss_id != "boss_4"
                 or self.boss.state == "recover"
             ):
                 damage = projectile_manager.check_hit(self.boss.rect)
-
+                
                 if damage > 0:
                     self.boss.take_damage(damage)
 

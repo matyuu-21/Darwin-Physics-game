@@ -645,11 +645,24 @@ class Boss:
                 self.state = "idle"
                 self.state_timer = self.data["idle_time"]
 
+    def get_weak_point_rect(self):
+        weak_point = pygame.Rect(0, 0, 72, 52)
+        
+        weak_point.center = (
+            self.rect.centerx,
+            self.rect.bottom - 34
+        )
+        
+        return weak_point
+    
     def take_damage(self, amount):
         if self.state in ("dormant", "entering", "dead") or amount <= 0:
             return
 
         if self.boss_id == "boss_4" and self.state != "recover":
+            return
+        
+        if self.base_boss_id == "boss_3" and self.state != "recover":
             return
 
         damage = amount
@@ -3663,6 +3676,47 @@ class Boss:
 
                 pygame.draw.rect(
                     screen, (245, 190, 255), phase_rect, 5
+                )
+            
+            if self.state == "recover":
+                weak_point = camera.apply(self.get_weak_point_rect())
+                center = weak_point.center
+                
+                pulse = abs(math.sin(self.hover_timer * 8))
+                
+                radius = round(25 + pulse * 6)
+                
+                pygame.draw.ellipse(
+                    screen,
+                    (255, 210, 100),
+                    weak_point.inflate(18, 14),
+                    4
+                )
+                
+                pygame.draw.circle(
+                    screen,
+                    (255, 235, 140),
+                    center, radius
+                )
+                
+                pygame.draw.circle(
+                    screen,(255, 255, 230),
+                    center, 12
+                )
+                
+                font = pygame.font.Fomt(None, 24)
+                label = font.render(
+                    "CORE EXPOSED",
+                    True,
+                    (255, 235, 140)
+                )
+                
+                screen.blit(
+                    label,
+                    (
+                        center[0] - label.get_width() // 2,
+                        weak_point.top - 30
+                    )
                 )
 
     def draw_boss_1_defeat(self, screen, camera):

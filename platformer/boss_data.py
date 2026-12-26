@@ -145,7 +145,9 @@ BOSSES = {
         "shockwave_speed": 650,
         "shockwave_height": 90,
         "shockwave_damage": 1,
-        "sweep_radius": 125
+        "sweep_radius": 125,
+        
+        "stun_time": 2
     },
 
     "boss_6": {

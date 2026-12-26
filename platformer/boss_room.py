@@ -110,15 +110,34 @@ class BossRoom:
                 if damage > 0:
                     self.boss.take_damage(damage)
             
-            elif(
-                self.boss.boss_id != "boss_4"
-                or self.boss.state == "recover"
-            ):
+            elif self.boss.boss_id == "boss_4":
+                if self.boss.state == "recover":
+                    target_rect = self.boss.get_boss4_core_rect()
+                else:
+                    target_rect = self.boss.rect
+                
+                damage = projectile_manager.check_hit(target_rect)
+                
+                if damage > 0:
+                    self.boss.take_damage(damage)
+            
+            elif self.boss.boss_id == "boss_5":
+                if self.boss.state == "stunned":
+                    target_rect = self.boss.get_boss5_core_rect()
+                else:
+                    target_rect = self.boss.rect
+                
+                damage = projectile_manager.check_hit(target_rect)
+                
+                if damage > 0:
+                    self.boss.take_damage(damage)
+            
+            else:
                 damage = projectile_manager.check_hit(self.boss.rect)
                 
                 if damage > 0:
                     self.boss.take_damage(damage)
-
+            
             # The boss only hurts Darwin during dangerous states.
             boss_stomped = (
                 self.boss.boss_id in ("boss_1", "boss_2")

@@ -655,6 +655,16 @@ class Boss:
         
         return weak_point
     
+    def get_boss5_core_rect(self):
+        core = pygame.Rect(0, 0, 50, 50)
+        core.center = self.rect.center
+        return core
+    
+    def get_boss4_core_rect(self):
+        core = pygame.Rect(0, 0, 44, 44)
+        core.center = self.rect.center
+        return core
+    
     def take_damage(self, amount):
         if self.state in ("dormant", "entering", "dead") or amount <= 0:
             return
@@ -662,12 +672,15 @@ class Boss:
         if self.boss_id == "boss_4" and self.state != "recover":
             return
         
+        if self.boss_id == "boss_5" and self.state != "stunned":
+            return
+        
         if self.base_boss_id == "boss_3" and self.state != "recover":
             return
 
         damage = amount
 
-        if self.state == "recover":
+        if self.state == ("recover", "stunned"):
             damage *= self.data["recover_damage_mult"]
 
         self.health = max(0, self.health - damage)
@@ -1271,11 +1284,46 @@ class Boss:
             )
 
         if self.state == "recover":
+            core_rect = camera.apply(self.get_boss4_core_rect())
+            core_center = core_rect.center
+            
+            pulse = abs(math.sin(self.hover_timer * 9))
+            radius = round(18 + pulse * 5)
+            
             pygame.draw.circle(
                 screen,
-                (255, 240, 120),
-                center,
-                55, 4
+                (255, 235, 120),
+                core_center,
+                34, 4
+            )
+            
+            pygame.draw.circle(
+                screen,
+                (255, 210, 90),
+                core_center,
+                radius
+            )
+            
+            pygame.draw.circle(
+                screen,
+                (255, 255, 255),
+                core_center,
+                9
+            )
+            
+            font = pygame.font.Font(None, 24)
+            label = font.render(
+                "WIND CORE EXPOSED",
+                True,
+                (255, 235, 140)
+            )
+            
+            screen.blit(
+                label,
+                (
+                    core_center[0] - label.get_width() // 2,
+                    core_rect.top - 28
+                )
             )
 
     def draw_rotation_effect(self, screen, camera):
@@ -1463,6 +1511,15 @@ class Boss:
             ):
                 self.shockwaves.remove(wave)
 
+        if self.state == "stunned":
+            self.state_timer -= dt
+            
+            if self.state_timer <= 0:
+                self.state = "idle"
+                self.state_timer = self.data["idle_time"]
+            
+            return
+        
         if self.state == "recover":
             self.state_timer -= dt
 
@@ -1611,7 +1668,13 @@ class Boss:
 
             self.pos.x = float(self.rect.x)
 
-            if hit_wall or self.state_timer <= 0:
+            if hit_wall:
+                self.state == "stunned"
+                self.state_timer = self.data["stun_time"]
+                self.rush_speed = 0
+                self.blades.clear()
+            
+            elif self.state_timer <= 0:
                 self.state = "recover"
                 self.state_timer = self.data["recover_time"]
                 self.rush_speed = 0
@@ -2961,6 +3024,42 @@ class Boss:
             screen, (190, 240, 255), center, 8
         )
 
+    def draw_boss5_core(self, screen, camera):
+        core_rect = camera.apply(self.get_boss5_core_rect())
+        center = core_rect.center
+        
+        pulse = abs(math.sin(self.rotation_angle * 0.08))
+        radius = round(23 + pulse * 6)
+
+        pygame.draw.circle(
+            screen, (255, 190, 85),
+            center, 38, 4
+        )
+        
+        pygame.draw.circle(
+            screen, (255, 255, 125),
+            center, radius
+        )
+        
+        pygame.draw.circle(
+            screen, (255, 255, 230),
+            center, 9
+        )
+        
+        font = pygame.font.Font(None, 24)
+        label = font.render(
+            "TURBINE EXPOSED ALERT",
+            True, (255, 220, 135)
+        )
+        
+        screen.blit(
+            label,
+            (
+                center[0] - label.get_width() // 2,
+                core_rect.top - 30
+            )
+        )
+        
     def draw_rush_effect(self, screen, camera):
         center = camera.apply(self.rect).center
         direction = self.rush_direction
@@ -3623,6 +3722,9 @@ class Boss:
             self.draw_slipstream(screen, camera)
             self.draw_shockwaves(screen, camera)
             self.draw_blades(screen, camera)
+            
+            if self.state == "stunned":
+                self.draw_boss5_core(screen, camera)
 
             if self.state in ("rotation_warning", "rotation"):
                 self.draw_rotation_effect(screen, camera)
@@ -3704,7 +3806,7 @@ class Boss:
                     center, 12
                 )
                 
-                font = pygame.font.Fomt(None, 24)
+                font = pygame.font.Font(None, 24)
                 label = font.render(
                     "CORE EXPOSED",
                     True,

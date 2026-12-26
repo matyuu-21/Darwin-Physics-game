@@ -132,6 +132,17 @@ class BossRoom:
                 if damage > 0:
                     self.boss.take_damage(damage)
             
+            elif self.boss.boss_id == "boss_6":
+                if self.boss.state == "recover":
+                    target_rect = self.boss.get_boss6_core_rect()
+                else:
+                    target_rect = self.boss.rect
+                    
+                damage = projectile_manager.check_hit(target_rect)
+                
+                if damage > 0:
+                    self.boss.take_dmaage(damage)
+                    
             else:
                 damage = projectile_manager.check_hit(self.boss.rect)
                 

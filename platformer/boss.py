@@ -655,6 +655,16 @@ class Boss:
         
         return weak_point
     
+    def get_boss6_core_rect(self):
+        core = pygame.Rect(0, 0, 48, 48)
+        
+        core.center = (
+            self.rect.centerx,
+            self.rect.centery + 18
+        )
+        
+        return core
+    
     def get_boss5_core_rect(self):
         core = pygame.Rect(0, 0, 50, 50)
         core.center = self.rect.center
@@ -675,12 +685,15 @@ class Boss:
         if self.boss_id == "boss_5" and self.state != "stunned":
             return
         
+        if self.boss_id == "boss_6" and self.state != "recover":
+            return
+        
         if self.base_boss_id == "boss_3" and self.state != "recover":
             return
 
         damage = amount
 
-        if self.state == ("recover", "stunned"):
+        if self.state in ("recover", "stunned"):
             damage *= self.data["recover_damage_mult"]
 
         self.health = max(0, self.health - damage)
@@ -1669,7 +1682,7 @@ class Boss:
             self.pos.x = float(self.rect.x)
 
             if hit_wall:
-                self.state == "stunned"
+                self.state = "stunned"
                 self.state_timer = self.data["stun_time"]
                 self.rush_speed = 0
                 self.blades.clear()
@@ -2218,14 +2231,39 @@ class Boss:
                 )
 
         if self.state == "recover":
+                core_x = cx
+                core_y = cy + 18
+                
+                pulse = abs(math.sin(t * 9))
+                radius = round(27 + pulse * 6)
+                
                 pygame.draw.circle(
-                    screen, (150, 210, 255),
-                    (cx, cy + 18), 32, 4
+                    screen, (80, 160, 255),
+                    (core_x, core_y), radius + 12, 3
                 )
-
+                
                 pygame.draw.circle(
-                    screen, (235, 250, 255),
-                    (cx, cy + 18), 39, 2
+                    screen, (180, 225, 255),
+                    (core_x, core_y), radius, 4
+                )
+                
+                pygame.draw.circle(
+                    screen, (255, 255, 255),
+                    (core_x, core_y), 9
+                )
+                
+                font = pygame.font.Font(None, 24)
+                label = font.render(
+                    "STORM CORE EXPOSED",
+                    True, (190, 230, 255)
+                )
+                
+                screen.blit(
+                    label,
+                    (
+                        core_x - label.get_width() // 2,
+                        core_y - 55
+                    )
                 )
             
         if self.state == "lightning_warning":

@@ -151,7 +151,7 @@ class GameplayScene(Scene):
         game.block_manager.update(dt)
         game.powerup_manager.update(dt)
 
-        collected_powerups = game.powerup_manager.collect(game.player)
+        collected_powerups = game.powerup_manager.collect(game.player, game.tilemap)
 
         for powerup_type in collected_powerups:
             if powerup_type == "H":
@@ -170,6 +170,9 @@ class GameplayScene(Scene):
 
             elif powerup_type == "R":
                 game.player.rainbow_timer = settings.rainbow_time
+            
+            elif powerup_type == "M":
+                game.player.set_grown(True)
 
         game.block_manager.hit_block(
             game.player, game.session, game.powerup_manager

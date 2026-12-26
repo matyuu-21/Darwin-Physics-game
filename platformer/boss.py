@@ -890,12 +890,9 @@ class Boss:
             return
 
     def spawn_charged_cloud(self, tilemap):
-        if len(self.charged_clouds) >= 3:
-            return
-
         cloud_x = random.randint(
             self.room_left + 60,
-            self.room_right - 170
+            self.room_right - 60
         )
 
         cloud_y = random.randint(
@@ -927,7 +924,7 @@ class Boss:
                 not cloud["hit"]
                 and cloud["rect"].colliderect(player.rect)
             ):
-                player.take_hit(cloud["rect"].centerx)
+                player.take_hit(self.rect.centerx)
                 cloud["hit"] = True
 
     def draw_updraft(self, screen, camera):
@@ -1924,7 +1921,7 @@ class Boss:
             if self.state_timer <= 0:
                 if self.apocalypse_active:
                     self.apocalypse_active = False
-
+                
                 self.state = "recover"
                 self.state_timer = self.data["recover_time"]
 
@@ -2296,6 +2293,37 @@ class Boss:
                     (start_x, y),
                     (end_x, y),
                     4
+                )
+
+        for cloud in self.charged_clouds:
+            cloud_rect = camera.apply(cloud["rect"])
+
+            if cloud["warning"] > 0:
+                cloud_color = (150, 150, 180)
+            else:
+                cloud_color = (75, 150, 255)
+
+            pygame.draw.ellipse(
+                screen, 
+                cloud_color,
+                cloud_rect,
+                2
+            )
+
+            if cloud["warning"] <= 0:
+                center_x, center_y = cloud_rect.center
+
+                pygame.draw.lines(
+                    screen,
+                    (245, 255, 255),
+                    False,
+                    [
+                        (center_x, center_y - 18),
+                        (center_x - 9, center_y),
+                        (center_x + 5, center_y + 3),
+                        (center_x - 3, center_y + 19)
+                    ],
+                    3
                 )
 
         self.draw_tempest_effects(screen, camera)

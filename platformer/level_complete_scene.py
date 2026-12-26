@@ -7,7 +7,6 @@ class LevelCompleteScene(Scene):
     def __init__(self, game):
         self.game = game
         self.rank = None
-        self.is_new_rank = False
         self.is_outside_complete = False
 
     def calculate_rank(self):
@@ -26,7 +25,7 @@ class LevelCompleteScene(Scene):
             coin_ratio = 1
 
         if (
-            time_ratio <= 1 and coin_ratio >= settings.rank_s_coin_ratio
+            time_ratio <= 1
             and coin_ratio >= settings.rank_s_coin_ratio
         ):
             self.rank = "S"
@@ -128,13 +127,13 @@ class LevelCompleteScene(Scene):
 
         next_stage = self.game.stage_manager.next_stage_id()
 
-        if next_stage is not None:
-            next_text = "Enter / N - Next Stage"
+        if self.is_outside_complete:
+            next_text = "Enter - Journey Complete!"
         elif next_stage is not None:
             next_text = "Enter / N - Next Stage"
         else:
             next_text = "Enter - Classrooms Complete!"
-
+            
         next_option = small_font.render(
             next_text, True, (255, 220, 50)
         )

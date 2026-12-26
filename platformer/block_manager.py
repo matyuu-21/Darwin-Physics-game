@@ -74,6 +74,8 @@ class BlockManager:
                 color = (80, 210, 100)
             elif block["type"] == "D":
                 color = (230, 210, 60)
+            elif block["type"] == "M":
+                color = (220, 70, 70)
             else:
                 color = (180, 100, 230)
 

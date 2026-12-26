@@ -10,7 +10,8 @@ stage_intro_time = 2
 tile = 64 #tile pixels
 
 player_width = 52
-player_height = 92
+player_height = tile
+grown_player_height = tile * 2
 
 #movements per pixel per second
 max_run = 380

@@ -157,7 +157,7 @@ class Effect:
                     1 - self.storm_progress * 0.65
                 )
 
-            self.particle_timer = config["particle_rate"]
+            self.particle_timer = particle_rate
             self.create_particle(config)
 
         # Move and remove particles.

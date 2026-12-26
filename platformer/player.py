@@ -34,6 +34,8 @@ class Player:
         self.prev_bottom = self.rect.bottom
         self.hit_ceiling = False
         self.hit_block = None
+        
+        self.grown = None
 
     def set_planet(self, name):
         name = name.upper()
@@ -41,11 +43,42 @@ class Player:
         if name in settings.PLANETS:
             self.planet_name = name
             self.gravity_scale = settings.PLANETS[name]
+    
+    def can_grow(self, tilemap):
+        if self.grown:
+            return True
+
+        test_rect = self.rect.copy()
+        test_rect.height = settings.grown_player_height
+        test_rect.height = self.rect.bottom
+        
+        for tile_rect in tilemap.get_solid_tiles(test_rect):
+            if test_rect.colliderect(tile_rect):
+                return False
+    
+    def set_grown(self, grown):
+        if self.grown == grown:
+            return
+
+        bottom = self.rect.bottom
+        
+        self.grown = grown
+        
+        if self.grown:
+            self.rect.height = settings.grown_player_height
+        else:
+            self.rect.height = settings.player.height
+        
+        self.rect.bottom = bottom
+        self.pos.y = float(self.rect.y)
 
     def respawn(self, spawn_point):
         self.pos.update(spawn_point)
         self.vel.update(0,0)
 
+        self.grown = False
+        self.rect.height = settings.player_height
+        
         self.rect.topleft = (
             round(self.pos.x),
             round(self.pos.y)
@@ -63,20 +96,23 @@ class Player:
         
         if self.invincible_timer > 0 or self.lives <= 0:
             return False
-
+        
         if self.shield_active:
             self.shield_active = False
             return False
-
-        self.lives -= 1
+        
         self.invincible_timer = settings.invincible_time
-
+        
         direction = 1 if self.pos.x >= source_x else -1
         self.vel.x = direction * settings.hit_knockback_x
         self.vel.y = settings.hit_knockback_y
-
+        
         self.on_ground = False
+        if self.grown:
+            self.set_grown(False)
+            return True
 
+        self.lives = -1
         return True
     
     def handle_event(self, event):

@@ -327,6 +327,46 @@ class PowerUp:
         if self.collected:
             return
 
+        screen_rect = camera.apply(self.rect)
+
+        if self.type == "M":
+            stem_rect = pygame.Rect(
+                screen_rect.centerx - 7,
+                screen_rect.centery,
+                14, 14
+            )
+
+            pygame.draw.rect(
+                screen, (245, 225, 180), stem_rect
+            )
+
+            cap_rect = pygame.Rect(
+                screen_rect.left + 2,
+                screen_rect.top + 2,
+                screen_rect.width - 4,
+                24
+            )
+
+            pygame.draw.ellipse(
+                screen, (220, 55, 55), cap_rect
+            )
+
+            pygame.draw.circle(
+                screen, (255, 255, 255),
+                (screen_rect.centerx - 7, screen_rect.top + 12), 4
+            )
+
+            pygame.draw.circle(
+                screen, (255, 255, 255),
+                (screen_rect.centerx + 7, screen_rect.top + 9), 4
+            )
+
+            pygame.draw.rect(
+                screen, (40, 40, 40), screen_rect, 2
+            )
+
+            return
+
         colors = {
             "H": (220, 70, 70),
             "S": (80, 170, 230),
@@ -339,14 +379,7 @@ class PowerUp:
             self.type, (255, 25, 255)
         )
 
-        screen_rect = camera.apply(self.rect)
-
+        pygame.draw.rect(screen, color, screen_rect)
         pygame.draw.rect(
-            screen, color, screen_rect
+            screen, (40, 40, 40), screen_rect, 3
         )
-
-        pygame.draw.rect(
-            screen, (40, 40, 40),
-            screen_rect, 3
-        )
-

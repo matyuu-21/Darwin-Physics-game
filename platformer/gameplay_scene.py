@@ -59,6 +59,8 @@ class GameplayScene(Scene):
             player.vel.x = 0
             player.vel.y = 0
 
+            player.crouching = True
+
             player.pos.y += 180 * dt
             player.rect.y = round(player.pos.y)
 

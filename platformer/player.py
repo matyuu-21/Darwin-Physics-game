@@ -28,7 +28,6 @@ class Player:
         self.walk_frame = 0
         self.walk_animation_timer = 0
         self.walk_frame_time = 0.12
-        self.walk_animation_speed = 1
 
         self.facing = 1 #right is 1 -1 is left
 
@@ -361,12 +360,7 @@ class Player:
         walking = self.on_ground and abs(self.vel.x) > 20
 
         if walking and self.sprites["walk"]:
-            animation_speed = 1
-
-            if abs(self.vel.x) > settings.max_run * 0.75:
-                animation_speed = 1.35
-
-            self.walk_animation_timer += dt * animation_speed
+            self.walk_animation_timer += dt
 
             if self.walk_animation_timer >= self.walk_frame_time:
                 self.walk_animation_timer -= self.walk_frame_time

@@ -983,29 +983,100 @@ class Boss:
             progress = 1 - (self.state_timer / duration)
             progress = max(0, min(1, progress))
 
-            particles = pygame.Surface(
+            effect = pygame.Surface(
                 screen.get_size(),
                 pygame.SRCALPHA
             )
 
-            for i in range(24):
-                angle = (math.pi * 2 * i) / 24
-                distance = 15 + progress * 100
+            alpha = round(255 * (1 - progress))
+            collapse = max(0, 1 - progress)
 
-                x = center[0] + math.cos(angle) * distance
-                y = center[1] + math.sin(angle) * distance
-
-                size = max(1, round(7 * (1 - progress)))
-                alpha = round(255 * (1 - progress))
-
-                pygame.draw.circle(
-                    particles,
-                    (100, 240, 170, alpha),
-                    (round(x), round(y)),
-                    size
+            for i in range(30):
+                angle = (
+                    i * math.pi * 2 / 30
+                    + progress * math.pi * 8
                 )
 
-            screen.blit(particles, (0, 0))
+                distance = 125 * collapse
+
+                x = center[0] + math.cos(angle) * distance
+                y = center[1] + math.sin(angle) * distance * 0.65
+
+                size = max(1, round(6 * collapse))
+
+                pygame.draw.circle(
+                    effect,
+                    (100, 240, 170, alpha),
+                    (round(x), round(y)), size
+                )
+
+            for i in range(3):
+                ring_progress = min(
+                    1, progress + i * 0.12
+                )
+
+                radius = max(
+                    2, round(110 * (1 - ring_progress))
+                )
+
+                ring_alpha = round(
+                    220 * (1 - ring_progress)
+                )
+
+                pygame.draw.ellipse(
+                    effect,
+                    (100, 255, 195, ring_alpha),
+                    (
+                        center[0] - radius,
+                        center[1] - radius // 2,
+                        radius * 2,
+                        radius
+                    ),
+                    3
+                )
+
+            core_radius = max(
+                1, round(30 * collapse)
+            )
+
+            pygame.draw.circle(
+                effect,
+                (45, 180, 125, alpha),
+                center,
+                core_radius + 8
+            )
+
+            pygame.draw.circle(
+                effect,
+                (190, 255, 210, alpha),
+                center,
+                core_radius
+            )
+
+            if progress > 0.88:
+                burst_progress = (progress - 0.88) / 0.12
+
+                burst_radius = round(
+                    burst_progress * 135
+                )
+
+                burst_alpha = round(
+                    220 * (1 - burst_progress)
+                )
+
+                pygame.draw.ellipse(
+                    effect,
+                    (170, 255, 210, burst_alpha),
+                    (
+                        center[0] - burst_radius,
+                        center[1] - burst_radius // 2,
+                        burst_radius * 2,
+                        burst_radius
+                    ),
+                    4
+                )
+
+            screen.blit(effect, (0, 0))
             return
 
         if self.state in ("wind_warning", "wind_blast"):
@@ -2998,6 +3069,58 @@ class Boss:
             (center_x, center_y),
             max(1, core_radius)
         )
+
+        pygame.draw.circle(
+            overlay,
+            (185, 225, 255, alpha),
+            (center_x, center_y),
+            max(1, core_radius + 2),
+            2
+        )
+
+        if progress > 0.78: 
+            implosion_progress = (progress - 0.78) / 0.12
+            implosion_alpha = round(
+                255 * (1 - implosion_progress)
+            )
+
+            pygame.draw.circle(
+                overlay,
+                (0, 0, 0, implosion_alpha),
+                (center_x, center_y),
+                round(8 + implosion_progress * 18)
+            )
+
+        if progress > 0.90:
+            shockwave_progress = (progress - 0.90) / 0.10
+
+            shockwave_radius = round(
+                shockwave_progress * 145
+            )
+
+            shockwave_alpha = round(
+                230 * (1 - shockwave_progress)
+            )
+
+            pygame.draw.circle(
+                overlay,
+                (190, 230, 255, shockwave_alpha),
+                (center_x, center_y),
+                shockwave_radius, 4
+            )
+
+            flash_alpha = round(
+                180 * (1 - shockwave_progress)
+            )
+
+            pygame.draw.circle(
+                overlay,
+                (220, 245, 255, flash_alpha),
+                (center_x, center_y),
+                round(5 + shockwave_progress * 35)
+            )
+
+        screen.blit(overlay, (0, 0))
             
     def draw_blades(self, screen, camera):
         center = camera.apply(self.rect).center
@@ -3369,27 +3492,31 @@ class Boss:
         boss_rect = camera.apply(self.rect)
         center = boss_rect.center
 
-        radius = max(
-            3, round(76 * (1 - progress * 0.65))
-        )
-
-        alpha = round(255 * (1 - progress))
-
         effect = pygame.Surface(
             screen.get_size(), pygame.SRCALPHA
         )
 
+        fade = 1 - progress
+        alpha = round(255 * fade)
+
+        spin_progress = 1 - (1 - progress) ** 2
+        spin_angle = self.rotation_angle + spin_progress * 720
+
+        radius = max(
+            2, round(76 * (1 - progress * 0.65))
+        )
+
         for i in range(3):
             ring_progress = min(
-                1, progress * 1.5 + i * 0.18
+                1, progress + i * 0.16
             )
 
-            ring_radius = round(
-                35 + ring_progress * 125
+            ring_radius = max(
+                2, round(115 * (1 - ring_progress))
             )
 
             ring_alpha = round(
-                alpha * (1 - ring_progress * 0.65)
+                190 * (1 - ring_progress)
             )
 
             pygame.draw.ellipse(
@@ -3400,47 +3527,86 @@ class Boss:
                     center[1] - ring_radius // 2,
                     ring_radius * 2,
                     ring_radius
-                ),
-                4
+                ), 4
             )
 
         pygame.draw.circle(
-            effect, (35, 65, 85, alpha),
-            center, radius
+            effect,
+            (35, 65, 85, alpha),
+            center,
+            max(2, round(radius * 0.88)), 6
         )
 
         pygame.draw.circle(
-            effect, (105, 155, 175, alpha),
-            center, max(2, round(radius * 0.88)), 6
+            effect,
+            (55, 105, 130, alpha),
+            center,
+            max(2, round(radius * 0.63))
         )
 
-        pygame.draw.circle(
-            effect, (55, 105, 130, alpha),
-            center, max(2, round(radius * 0.63))
-        )
+        blade_length = radius * (0.72 - progress * 0.25)
+        blade_alpha = round(alpha * (1 - progress * 0.25))
 
         for i in range(6):
             angle = math.radians(
-                self.rotation_angle + progress * 900 + i * 60
+                spin_angle + i * 60
             )
 
             start_x = center[0] + math.cos(angle) * 12
             start_y = center[1] + math.sin(angle) * 12
 
-            end_x = center[0] + math.cos(angle + 0.5) * radius * 0.65
-            end_y = center[1] + math.sin(angle + 0.5) * radius * 0.65
-
-            pygame.draw.line(
-                effect, (120, 205, 255, alpha),
-                (round(start_x), round(start_y)),
-                (round(end_x), round(end_y)),
-                5
+            end_x = (
+                center[0]
+                + math.cos(angle + 0.5) * blade_length
+            )
+            end_y = (
+                center[1]
+                + math.sin(angle + 0.5) * blade_length
             )
 
-        pygame.draw.circle(
-            effect, (175, 225, 235, alpha),
-            center, max(1, round(8 * (1 - progress)))
+            pygame.draw.line(
+                effect,
+                (120, 205, 255, blade_alpha),
+                (round(start_x), round(start_y)),
+                (round(end_x), round(end_y)),
+                max(1, round(5 * fade))
+            )
+
+        core_radius = max(
+            1, round(12 * fade)
         )
+
+        pygame.draw.circle(
+            effect,
+            (100, 190, 220, alpha),
+            center,
+            core_radius + 5
+        )
+
+        pygame.draw.circle(
+            effect,
+            (210, 245, 255, alpha),
+            center,
+            core_radius
+        )
+
+        if progress > 0.88:
+            burst_progress = (progress - 0.88) / 0.12
+
+            burst_radius = round(
+                burst_progress * 100
+            )
+
+            burst_alpha = round(
+                220 * (1 - burst_progress)
+            )
+
+            pygame.draw.circle(
+                effect,
+                (170, 230, 255, burst_alpha),
+                center,
+                burst_radius, 4
+            )
 
         floor_screen_y = round(
             self.defeat_sink_y - camera.y

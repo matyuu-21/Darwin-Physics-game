@@ -307,11 +307,25 @@ class Player:
                 self.pos.y = float(self.rect.y)
                 self.vel.y = 0
 
-        if moving_up and blocks is not None:
+        if blocks is not None:
             for block in blocks:
                 block_rect = block["rect"]
 
-                if self.rect.colliderect(block_rect):
+                if not self.rect.colliderect(block_rect):
+                    continue
+
+                if (
+                    self.vel.y >= 0
+                    and self.prev_bottom <= block_rect.top
+                    and self.rect.bottom >= block_rect.top
+                ):
+                    self.rect.bottom = block_rect.top
+                    self.pos.y = float(self.rect.y)
+                    self.vel.y = 0
+                    self.on_ground = True
+                    self.coyote_timer  = settings.coyote_time
+
+                elif moving_up:
                     self.rect.top = block_rect.bottom
                     self.pos.y = float(self.rect.y)
                     self.vel.y = 0

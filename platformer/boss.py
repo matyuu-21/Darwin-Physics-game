@@ -83,6 +83,9 @@ class Boss:
         self.updraft_columns = []
         self.updraft_cycle = 0
 
+        self.wind_blade_rect = pygame.Rect(0, 0, 100, 38)
+        self.wind_blade_hit = False
+
         #b5
         self.rotation_angle = 0
 
@@ -878,7 +881,50 @@ class Boss:
                     for fraction in pattern
                 ]
 
-                self.updraft_cycle += 1
+                self.wind_blade_y = player.rect.centery
+
+                blade_x = (
+                    self.room_left
+                    if self.attack_direction > 0
+                    else self.room_right - self.wind_blade_rect.width
+                )
+
+                self.wind_blade_rect.topleft = (
+                    blade_x,
+                    round(self.wind_blade_y - self.wind_blade_rect.height / 2)
+                )
+
+                self.wind_blade_hit = False
+                self.state = "wind_blade_warning"
+                self.state_timer = self.data["wind_blade_warning"]
+
+            return
+
+        if self.state == "wind_blade_warning":
+            self.state_timer -= dt
+
+            if self.state_timer <= 0:
+                self.state = "wind_blade"
+
+            return
+
+        if self.state == "wind_blade":
+            self.wind_blade_rect.x += round(
+                self.attack_direction
+                * self.data["wind_blade_speed"] * dt
+            )
+
+            if (
+                not self.wind_blade_hit
+                and self.wind_blade_rect.colliderect(player.rect)
+            ):
+                player.take_hit(self.rect.centerx)
+                self.wind_blade_hit = True
+
+            if (
+                self.wind_blade_rect.right < self.room_left
+                or self.wind_blade_rect.left > self.room_right
+            ):
                 self.state = "updraft_warning"
                 self.state_timer = self.data["updraft_warning"]
 
@@ -1287,6 +1333,46 @@ class Boss:
                         ),
                         4
                         )
+
+        if self.state in ("wind_blade_warning", "wind_blade"):
+            warning = self.state == "wind_blade_warning"
+
+            blade_y = round(
+                self.wind_blade_rect.centery - camera.y
+            )
+
+            if warning:
+                for x in range(left, right, 70):
+                    pygame.draw.line(
+                        screen,
+                        (255, 225, 130),
+                        (x, blade_y),
+                        (min(x + 35, right), blade_y), 4
+                    )
+            else:
+                blade_rect = camera.apply(self.wind_blade_rect)
+
+                points = [
+                    (blade_rect.left, blade_rect.centery),
+                    (blade_rect.centerx, blade_rect.top),
+                    (blade_rect.right, blade_rect.centery),
+                    (blade_rect.centerx, blade_rect.bottom)
+                ]
+
+                pygame.draw.polygon(
+                    screen, (85, 235, 205), points
+                )
+
+                pygame.draw.polygon(
+                    screen, (220, 255, 245), points, 3
+                )
+
+                pygame.draw.line(
+                    screen,
+                    (255, 255, 255),
+                    blade_rect.midleft,
+                    blade_rect.midright, 3
+                )
 
         boss_color = self.data["color"]
         body_color = boss_color

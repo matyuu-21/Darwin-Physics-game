@@ -107,7 +107,10 @@ BOSSES = {
         "updraft_warning": 0.8,
         "updraft_duration": 1.7,
         "updraft_width": 190,
-        "updraft_force": 5200
+        "updraft_force": 5200,
+
+        "wind_blade_warning": 0.75,
+        "wind_blade_speed": 760
     },
 
     "boss_5": {

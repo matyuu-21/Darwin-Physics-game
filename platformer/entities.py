@@ -328,11 +328,24 @@ class PowerUp:
             return
 
         screen_rect = camera.apply(self.rect)
+        center = screen_rect.center
+
+        colors = {
+            "H": (220, 70, 70),
+            "S": (80, 170, 230),
+            "J": (80, 210, 100),
+            "D": (230, 210, 60),
+            "R": (180, 100, 230)
+        }
+
+        color = colors.get(self.type, (255, 25, 255))
+
+        pygame.draw.rect(screen, color, screen_rect)
 
         if self.type == "M":
             stem_rect = pygame.Rect(
-                screen_rect.centerx - 7,
-                screen_rect.centery,
+                screen_rect.centerx - 7, 
+                screen_rect.centery, 
                 14, 14
             )
 
@@ -353,33 +366,93 @@ class PowerUp:
 
             pygame.draw.circle(
                 screen, (255, 255, 255),
-                (screen_rect.centerx - 7, screen_rect.top + 12), 4
+                (center[0] - 7, screen_rect.top + 12), 4
             )
 
             pygame.draw.circle(
                 screen, (255, 255, 255),
-                (screen_rect.centerx + 7, screen_rect.top + 9), 4
+                (center[0] + 7, screen_rect.top + 9), 4
             )
 
-            pygame.draw.rect(
-                screen, (40, 40, 40), screen_rect, 2
+        elif self.type == "H":
+            points = [
+                (center[0], center[1] + 13),
+                (center[0] - 15, center[1] - 2),
+                (center[0] - 14, center[1] - 11),
+                (center[0] - 6, center[1] - 14),
+                (center[0], center[1] - 7),
+                (center[0] + 6, center[1] - 14),
+                (center[0] + 14, center[1] - 11),
+                (center[0] + 15, center[1] - 2)
+            ]
+
+            pygame.draw.polygon(
+                screen, (255, 245, 245),
+                points
             )
 
-            return
+        elif self.type == "S":
+            points = [
+                (center[0], screen_rect.top + 5),
+                (screen_rect.right - 6, screen_rect.top + 11),
+                (screen_rect.right - 9, center[1] + 5),
+                (center[0], screen_rect.bottom - 5),
+                (screen_rect.left + 9, center[1] + 5),
+                (screen_rect.left + 6, screen_rect.top + 11)
+            ]
 
-        colors = {
-            "H": (220, 70, 70),
-            "S": (80, 170, 230),
-            "J": (80, 210, 100),
-            "D": (230, 210, 60),
-            "R": (180, 100, 230)
-        }
+            pygame.draw.polygon(
+                screen, (235, 250, 255), points
+            )
 
-        color = colors.get(
-            self.type, (255, 25, 255)
-        )
+        elif self.type == "J":
+            points = [
+                (center[0], screen_rect.top + 5),
+                (screen_rect.right - 7, center[1] + 3),
+                (center[0] + 7, center[1] + 3),
+                (center[0] + 7, screen_rect.bottom - 5),
+                (center[0] - 7, screen_rect.bottom - 5),
+                (center[0] - 7, center[1] + 3),
+                (screen_rect.left + 7, center[1] + 3)
+            ]
 
-        pygame.draw.rect(screen, color, screen_rect)
+            pygame.draw.polygon(
+                screen, (245, 255, 245), points
+            )
+
+        elif self.type == "D":
+            pygame.draw.circle(
+                screen, (255, 245, 175), center, 15
+            )
+
+            font = pygame.font.Font(None, 23)
+            image = font.render("2x", True, (100, 75, 15))
+
+            screen.blit(
+                image,
+                (
+                    center[0] - image.get_width() // 2,
+                    center[1] - image.get_width() // 2
+                )
+            )
+
+        elif self.type == "R":
+            points = []
+
+            for i in range(10):
+                angle = -math.pi / 2 + i * math.pi / 5
+
+                radius = 16 if i % 2 == 0 else 7
+
+                x = center[0] + math.cos(angle) * radius
+                y = center[1] + math.sin(angle) * radius
+
+                points.append((round(x), round(y)))
+
+            pygame.draw.polygon(
+                screen, (255, 255, 255), points
+            )
+
         pygame.draw.rect(
-            screen, (40, 40, 40), screen_rect, 3
+            screen, (40, 40, 40), screen_rect, 2
         )

@@ -28,6 +28,7 @@ class Player:
         self.walk_frame = 0
         self.walk_animation_timer = 0
         self.walk_frame_time = 0.12
+        self.walk_animation_speed = 1
 
         self.facing = 1 #right is 1 -1 is left
 
@@ -360,7 +361,12 @@ class Player:
         walking = self.on_ground and abs(self.vel.x) > 20
 
         if walking and self.sprites["walk"]:
-            self.walk_animation_timer += dt
+            animation_speed = 1
+
+            if abs(self.vel.x) > settings.max_run * 0.75:
+                animation_speed = 1.35
+
+            self.walk_animation_timer += dt * animation_speed
 
             if self.walk_animation_timer >= self.walk_frame_time:
                 self.walk_animation_timer -= self.walk_frame_time
@@ -432,10 +438,14 @@ class Player:
             sprite = sprite.copy()
             sprite.fill(tint, special_flags=pygame.BLEND_RGBA_MULT)
 
-        draw_x = screen_rect.centerx - draw_width // 2
-        draw_y = screen_rect.bottom - draw_height
+        visible_rect = sprite.get_bounding_rect(min_alpha=1)
 
-        screen.blit(sprite, (draw_x, draw_y)) 
+        if visible_rect.width > 0 and visible_rect.height > 0:
+
+            draw_x = screen_rect.centerx - visible_rect.centerx
+            draw_y = screen_rect.bottom - visible_rect.bottom
+
+            screen.blit(sprite, (draw_x, draw_y)) 
 
     def load_sprites(self):
         for sprite_name in ("idle", "crouch", "jump"):

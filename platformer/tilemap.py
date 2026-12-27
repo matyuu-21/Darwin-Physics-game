@@ -12,7 +12,7 @@ class Tilemap:
 
         self.spawn_point = (settings.tile, settings.tile)
 
-        self.reserved_tiles = "CE^|GK?HSJDR"
+        self.reserved_tiles = "CE^|GK?HSJDRM"
 
         self.spawns = []
         self.hazard_rects = []
@@ -87,7 +87,7 @@ class Tilemap:
                     self.spawns.append(("E", col, row))
                     self.tiles[row][col] = "."
 
-                elif tile in "?HSJDR":
+                elif tile in "?HSJDRM":
                     self.spawns.append((tile, col, row))
                     self.tiles[row][col] = "."
 

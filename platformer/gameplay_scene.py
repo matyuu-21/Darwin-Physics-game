@@ -11,13 +11,18 @@ class GameplayScene(Scene):
         #pipe
         self.pipe_entry_requested = False
         self.pipe_entering = False
-        self.pipe_entry_timer = 0
         self.active_pipe = None
         self.used_pipes = set()
+
         
     def handle_events(self, events):
         if not self.game.game_state.is_playing():
             return
+
+        if (self.game.boss_room is not None
+            and self.game.boss_room.is_intro()):
+            return
+        
         for event in events:
             self.game.player.handle_event(event)
 
@@ -50,10 +55,11 @@ class GameplayScene(Scene):
             
         if self.pipe_entering:
             player = game.player
-            self.pipe_entry_timer += dt
 
             player.vel.x = 0
             player.vel.y = 0
+
+            player.crouching = True
 
             player.pos.y += 180 * dt
             player.rect.y = round(player.pos.y)
@@ -74,6 +80,21 @@ class GameplayScene(Scene):
                 self.active_pipe = None
                 game.enter_bonus_room()
             
+            return
+
+        if (
+            game.boss_room is not None
+            and game.boss_room.is_intro()
+        ):
+            game.player.vel.update(0, 0)
+            game.player.jump_buffer_timer = 0
+
+            self.pipe_entry_requested = False
+
+            game.boss_room.update(
+                dt, game.player, game.tilemap, game.projectile_manager, game.camera, game.session
+            )
+
             return
         
         game.session.elapsed_time += dt
@@ -120,7 +141,6 @@ class GameplayScene(Scene):
                         self.used_pipes.add(pipe_id)
                         
                         self.pipe_entering = True
-                        self.pipe_entry_timer = 0
                         self.active_pipe = pipe_rect
 
                         game.player.vel.x = 0
@@ -133,7 +153,7 @@ class GameplayScene(Scene):
         game.block_manager.update(dt)
         game.powerup_manager.update(dt)
 
-        collected_powerups = game.powerup_manager.collect(game.player)
+        collected_powerups = game.powerup_manager.collect(game.player, game.tilemap, game.block_manager.blocks)
 
         for powerup_type in collected_powerups:
             if powerup_type == "H":
@@ -152,6 +172,9 @@ class GameplayScene(Scene):
 
             elif powerup_type == "R":
                 game.player.rainbow_timer = settings.rainbow_time
+            
+            elif powerup_type == "M":
+                game.player.set_grown(True)
 
         game.block_manager.hit_block(
             game.player, game.session, game.powerup_manager

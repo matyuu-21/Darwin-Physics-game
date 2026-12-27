@@ -10,7 +10,10 @@ stage_intro_time = 2
 tile = 64 #tile pixels
 
 player_width = 52
-player_height = 92
+player_height = tile
+grown_player_height = tile * 2
+
+use_player_sprites = True
 
 #movements per pixel per second
 max_run = 380
@@ -54,6 +57,7 @@ PLANETS = {
 gravity_jump_mode = "same_speed"
 
 camera_smooth = 8
+camera_pan_speed = 500
 camera_look_ahead = 100
 camera_dead_zone = 80
 
@@ -71,6 +75,8 @@ enemy_active_margin = 400
 stomp_bounce = 650
 stomp_bounce_held = 900
 stomp_forgiveness = 16
+boss_stomp_damage = 2
+boss_stomp_bounce = 900
 enemy_squash_time = 0.25
 
 starting_lives = 3
@@ -88,6 +94,7 @@ shot_lifetime = 1.2
 max_shots = 3
 shot_width = 24
 shot_height = 12
+shot_damage = 5 #1 for normal 5 for testing
 
 checkpoint_color = (0, 200, 255)
 checkpoint_width = 40
@@ -102,7 +109,8 @@ goal_frame_color = (25, 90, 55)
 #boss arena
 boss_room_columns = 20
 boss_trigger_tiles = 2
-boss_intro_time = 1.0
+boss_intro_time = 2.2
+boss_entrance_time = 2
 boss_gate_color = (120, 30, 40)
 boss_score = 500
 boss_hit_flash = 0.12

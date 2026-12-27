@@ -1,6 +1,4 @@
-
-import pygame
-import settings
+import pygame, settings, math
 from boss import Boss
 
 class BossRoom:
@@ -21,6 +19,9 @@ class BossRoom:
         self.state_timer = 0
 
         self.intro_alpha = 0
+        self.intro_elapsed = 0
+        self.intro_tag_font = pygame.font.Font(None, 26)
+
         self.intro_font = pygame.font.Font(None, 42)
         self.intro_small_font = pygame.font.Font(None, 30)
 
@@ -54,6 +55,7 @@ class BossRoom:
                 self.state = "intro"
                 self.state_timer = settings.boss_intro_time
                 self.intro_alpha = 0
+                self.intro_elapsed = 0
 
                 # Close the entrance behind the player.
                 tilemap.close_gate()
@@ -67,20 +69,29 @@ class BossRoom:
                 camera_target = room_center - settings.screen_width / 2
                 camera.lock_to(camera_target)
 
-                # Remove projectiles fired before entering the room.
                 projectile_manager.clear()
 
             return
 
         if self.state == "intro":
-            # The boss remains dormant and cannot be damaged yet.
+            camera.update_pan(dt)
             self.boss.update(dt, player, tilemap, projectile_manager)
 
             self.state_timer -= dt
+            self.intro_elapsed += dt
             self.intro_alpha = min(255, self.intro_alpha + 600 * dt)
 
             if self.state_timer <= 0:
-                self.boss.wake_up()
+                self.boss.start_entrance()
+                self.state = "entrance"
+
+            return
+
+        if self.state == "entrance":
+            camera.update_pan(dt)
+            self.boss.update(dt, player, tilemap, projectile_manager)
+
+            if self.boss.state != "entering":
                 self.state = "fight"
 
             return
@@ -88,18 +99,78 @@ class BossRoom:
         if self.state == "fight":
             self.boss.update(dt, player, tilemap, projectile_manager)
 
-            # Check whether Darwin's projectiles hit the boss.
-            if (
-                self.boss.boss_id != "boss_4"
-                or self.boss.state == "recover"
-            ):
-                damage = projectile_manager.check_hit(self.boss.rect)
-
+            if self.boss.base_boss_id == "boss_3":
+                if self.boss.state == "recover":
+                    target_rect = self.boss.get_weak_point_rect()
+                else:
+                    target_rect = self.boss.rect
+                
+                damage = projectile_manager.check_hit(target_rect)
+                
                 if damage > 0:
                     self.boss.take_damage(damage)
-
+            
+            elif self.boss.boss_id == "boss_4":
+                if self.boss.state == "recover":
+                    target_rect = self.boss.get_boss4_core_rect()
+                else:
+                    target_rect = self.boss.rect
+                
+                damage = projectile_manager.check_hit(target_rect)
+                
+                if damage > 0:
+                    self.boss.take_damage(damage)
+            
+            elif self.boss.boss_id == "boss_5":
+                if self.boss.state == "stunned":
+                    target_rect = self.boss.get_boss5_core_rect()
+                else:
+                    target_rect = self.boss.rect
+                
+                damage = projectile_manager.check_hit(target_rect)
+                
+                if damage > 0:
+                    self.boss.take_damage(damage)
+            
+            elif self.boss.boss_id == "boss_6":
+                if self.boss.state == "recover":
+                    target_rect = self.boss.get_boss6_core_rect()
+                else:
+                    target_rect = self.boss.rect
+                    
+                damage = projectile_manager.check_hit(target_rect)
+                
+                if damage > 0:
+                    self.boss.take_damage(damage)
+                    
+            else:
+                damage = projectile_manager.check_hit(self.boss.rect)
+                
+                if damage > 0:
+                    self.boss.take_damage(damage)
+            
             # The boss only hurts Darwin during dangerous states.
-            if (
+            boss_stomped = (
+                self.boss.boss_id in ("boss_1", "boss_2")
+                and self.boss.state not in (
+                    "dormant", "entering", "dead"
+                )
+                and player.vel.y > 0
+                and player.prev_bottom <= (
+                    self.boss.rect.top + settings.stomp_forgiveness
+                ) and player.rect.colliderect(self.boss.rect)
+            )
+            
+            if boss_stomped:
+                player.rect.bottom = self.boss.rect.top
+                player.pos.y = float(player.rect.y)
+                
+                player.vel.y = -settings.boss_stomp_bounce
+                player.on_ground = False
+                
+                self.boss.take_damage(settings.boss_stomp_damage)
+            
+            elif (
                 self.boss.hurts_player()
                 and player.rect.colliderect(self.boss.rect)
             ):
@@ -127,11 +198,13 @@ class BossRoom:
             return
 
     def draw(self, screen, camera):
-        self.boss.draw(screen, camera)
-        self.draw_intro(screen)
+        if self.state == "intro":
+            self.draw_intro_backdrop(screen, camera)
 
-        if self.boss.boss_id == "boss_6":
-            self.boss.draw_tempest_overlays(screen, camera)
+        if self.state in ("entrance", "fight", "cleared"):
+            self.boss.draw(screen, camera)
+
+        self.draw_intro(screen)
 
         # Show the victory message near the top of the screen.
         if self.popup_timer > 0:
@@ -161,6 +234,34 @@ class BossRoom:
                             settings.screen_width // 2 - dialogue_image.get_width() // 2, 155
                         ))
 
+    def draw_intro_backdrop(self, screen, camera):
+        boss_screen_rect = camera.apply(self.boss.rect)
+        center = boss_screen_rect.center
+
+        accent = self.boss.data["color"]
+
+        overlay = pygame.Surface(
+            (settings.screen_width, settings.screen_height),
+            pygame.SRCALPHA
+        )
+
+        alpha = int(min(85, self.intro_alpha * 0.35))
+
+        pygame.draw.circle(
+            overlay, (*accent, alpha // 3), center, 100
+        )
+
+        pulse = (self.intro_elapsed % 1.2) / 1.2
+
+        radius = 90 + int(pulse * 130)
+        ring_alpha = int(alpha * (1 - pulse))
+
+        pygame.draw.circle(
+            overlay, (*accent, ring_alpha), center, radius, 5
+        )
+
+        screen.blit(overlay, (0, 0))
+
     def draw_intro(self, screen):
         if self.state != "intro":
             return
@@ -177,19 +278,35 @@ class BossRoom:
         )
 
         alpha = int(self.intro_alpha)
+        accent = self.boss.data["color"]
 
         pygame.draw.rect(
             panel, (25, 35, 32, alpha), (0, 0, panel_width, panel_height)
         )
 
         pygame.draw.rect(
-            panel, (190, 190, 170, alpha),
-            (0, 0, panel_width, panel_height), 5
+            panel, (*accent, alpha), (0, 0, panel_width, panel_height), 4
+        )
+
+        pygame.draw.rect(
+            panel, (*accent, alpha), (0, 0, panel_width, 8)
+        )
+
+        tag = self.intro_tag_font.render(
+            "BOSS ENCOUNTER", True, accent
+        )
+
+        tag.set_alpha(alpha)
+
+        panel.blit(
+            tag,
+            (
+                panel_width // 2 - tag.get_width() // 2, 32
+            )
         )
 
         label = self.intro_font.render(
-            self.boss.data["label"],
-            True, (240, 240, 220)
+            self.boss.data["label"], True, (245, 245, 235)
         )
 
         label.set_alpha(alpha)
@@ -197,27 +314,28 @@ class BossRoom:
         panel.blit(
             label,
             (
-                panel_width // 2 - label.get_width() // 2, 45
-            ) 
+                panel_width // 2 - label.get_width() // 2, 85 
+            )
         )
 
         intro = self.intro_small_font.render(
             self.boss.data["intro"],
-            True, (220, 220, 200)
+            True, (220, 220, 210)
         )
 
         intro.set_alpha(alpha)
 
-        panel.blit(
-            intro, 
-            (panel_width // 2 - intro.get_width() // 2, 125)
-        )
+        intro_x = (panel_width - intro.get_width()) // 2
+        intro_y = 165
+
+        panel.blit(intro, (intro_x, intro_y))
+
         screen.blit(panel, (panel_x, panel_y))
     
     def draw_ui(self, screen):
         # Only show the health bar while the fight is starting
         # or while the boss is still alive.
-        if self.state not in ("intro", "fight"):
+        if self.state not in ("intro", "entrance", "fight"):
             return
 
         bar_width = 500
@@ -304,6 +422,9 @@ class BossRoom:
 
     def is_started(self):
         return self.state in ("intro", "fight")
+
+    def is_intro(self):
+        return self.state in ("intro", "entrance")
 
     def is_cleared(self):
         return self.state == "cleared"

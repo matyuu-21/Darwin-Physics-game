@@ -56,18 +56,30 @@ BOSSES = {
         "hover_speed": 3,
         "stop_distance": 320,
 
-        "gravity_first": 4,
-        "gravity_every": 5,
-        "gravity_warning": 1,
-        "gravity_planets": ["MOON", "JUPITER"],
+        "phase_two_health": 10,
+        "phase_two_hover_amp": 100,
+        "phase_two_hover_speed": 4.5,
 
-        "idle_time": 1.6,
-        "recover_time": 1.2,
-        "recover_damage_mult": 2,
+        "wave_warning": 1,
+        "wave_speed": 420,
+        "wave_height": 90,
+        "wave_width": 36,
+        "wave_gap": 0.35,
+
+        "asymptote_warning": 1.2,
+        "asymptote_duration": 0.8,
+        "asymptote_count": 3,
+        "asymptote_width": 75,
+
+        "phase_shift_warning": 0.9,
 
         "lunge_speed": 500,
         "lunge_warning": 0.8,
         "lunge_max_distance": 450,
+
+        "idle_time": 1.6,
+        "recover_time": 1.2,
+        "recover_damage_mult": 2
     },
 
         "boss_4": {
@@ -89,13 +101,16 @@ BOSSES = {
         "hover_drift": 65,
 
         "wind_warning": 0.9,
-        "wind_duration": 1.6,
-        "wind_force": 1500,
+        "wind_duration": 2,
+        "wind_force": 2600,
 
         "updraft_warning": 0.8,
-        "updraft_duration": 1.5,
-        "updraft_width": 160,
-        "updraft_force": 2600 #try 1600
+        "updraft_duration": 1.7,
+        "updraft_width": 190,
+        "updraft_force": 5200,
+
+        "wind_blade_warning": 0.75,
+        "wind_blade_speed": 760
     },
 
     "boss_5": {
@@ -133,7 +148,9 @@ BOSSES = {
         "shockwave_speed": 650,
         "shockwave_height": 90,
         "shockwave_damage": 1,
-        "sweep_radius": 125
+        "sweep_radius": 125,
+        
+        "stun_time": 2
     },
 
     "boss_6": {

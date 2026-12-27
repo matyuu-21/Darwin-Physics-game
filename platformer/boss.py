@@ -4108,7 +4108,7 @@ class Boss:
             ring_alpha = round(
                 220 * (1 - ring_progress)
             )
-            
+
             pygame.draw.rect(
                 effect,
                 (255, 220, 90, ring_alpha),
@@ -4303,14 +4303,13 @@ class Boss:
         screen_rect = camera.apply(self.rect)
         center_x, center_y = screen_rect.center
 
-        pulse = 1 + math.sin(progress * 35) * 0.08
-
-        scale = max(0.05, (1 - progress) * pulse)
+        pulse = 1 + math.sin(progress * 30) * 0.06
+        scale = max(0.03, (1 - progress) * pulse)
 
         width = max(2, round(screen_rect.width * scale))
         height = max(2, round(screen_rect.height * scale))
 
-        boss_image = pygame.Surface(
+        boss_image = pygame.Surfaec(
             screen_rect.size,
             pygame.SRCALPHA
         )
@@ -4318,7 +4317,12 @@ class Boss:
         boss_image.fill(self.data["color"])
 
         pygame.draw.rect(
-            boss_image, (30, 30, 30), boss_image.get_rect(), 4
+            boss_image, (30, 30, 30),
+            boss_image.get_rect(), 4
+        )
+
+        boss_image = pygame.transform.rotate(
+            boss_image, progress * 360
         )
 
         boss_image = pygame.transform.scale(
@@ -4326,7 +4330,7 @@ class Boss:
         )
 
         boss_image.set_alpha(
-            round(255 * (1 - progress))
+            round(225 * (1 - progress))
         )
 
         boss_rect = boss_image.get_rect(
@@ -4339,52 +4343,76 @@ class Boss:
             screen.get_size(), pygame.SRCALPHA
         )
 
-        wave_width = round(420 * progress)
-        wave_height = round(90 * progress)
+        wave_width = round(420 * (1 - progress))
+        wave_height = round(90 * (1 - progress))
 
         points = []
 
         for i in range(81):
             t = i / 80
 
-            x = center_x - wave_width // 2 + wave_width * t
+            x = (
+                center_x - wave_width // 2
+                + wave_width * t
+            )
 
             y = (
-                center_y + math.sin(t * math.pi * 4 + progress * 8)
+                center_y
+                + math.sin(t * math.pi * 8 + progress * 12)
                 * wave_height
             )
 
             points.append((round(x), round(y)))
 
-        alpha = round(255 * (1 - progress))
+        wave_alpha = round(255 * (1 - progress))
 
         if len(points) > 1:
             pygame.draw.lines(
-                overlay, (100, 220, 255, alpha),
+                overlay, (100, 220, 255, wave_alpha),
                 False, points, 5
             )
 
             pygame.draw.lines(
-                overlay, (220, 250, 255, alpha),
+                overlay, (220, 250, 255, wave_alpha),
                 False, points, 2
             )
 
-        asymptote_alpha = round(
-            180 * (1 - progress)
-        )
+            asymptote_offset = round(90 * (1 - progress))
+            asymptote_height = round(150 * (1 - progress))
+            asymptote_alpha = round(200 * (1 - progress))
 
-        if progress < 0.75:
-            for offset in (-90, 90):
+            for offset in (-asymptote_offset, asymptote_offset):
                 x = center_x + offset
 
                 pygame.draw.line(
                     overlay, (255, 100, 180, asymptote_alpha),
-                    (x, center_y - 150),
-                    (x, center_y + 150),
+                    (x, center_y - asymptote_height)
+                    (x, center_y + asymptote_height),
                     3
                 )
 
-        screen.blit(overlay, (0, 0))
+            ring_radius = round(180 * (1 - progress))
+
+            if ring_radius > 2:
+                pygame.draw.circle(
+                    overlay, (120, 220, 255, wave_alpha),
+                    (center_x, center_y),
+                    ring_radius, 3
+                )
+
+            if progress > 0.88:
+                flash_progress = (progress - 0.88) / 0.12
+                flash_alpha = round(
+                    math.sin(flash_progress * math.pi) * 180
+                )
+
+                pygame.draw.circle(
+                    overlay, (230, 250, 255, flash_alpha),
+                    (center_x, center_y),
+                    max(2, round(35 * (1 - flash_progress))), 0
+                )
+
+            screen.blit(overlay, (0, 0))
 
     def draw_boss_1(self, screen, camera):
         screen_rect = camera.apply(self.rect)

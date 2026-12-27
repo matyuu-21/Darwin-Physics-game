@@ -2879,22 +2879,21 @@ class Boss:
     def draw_tempest_defeat(self, screen, camera):
 
         duration = max(0.01, settings.boss_defeat_time)
-
+        
         progress = self.tempest_defeat_elapsed / duration
         progress = max(0, min(1, progress))
-
+        
         screen_rect = camera.apply(self.rect)
-        center_x, center_y = screen_rect.center
-
+        center_x, center_y = screen_rect.cneter
+        
         overlay = pygame.Surface(
             screen.get_size(),
             pygame.SRCALPHA
         )
-
+        
+        collapse = max(0, 1 - progress) ** 1.5
         alpha = round(255 * (1 - progress) ** 1.2)
-
-        body_scale = max(0, 1 - progress * 1.15)
-
+        
         cloud_parts = [
             (-48, 5, 37),
             (-30, -24, 38),
@@ -2903,108 +2902,102 @@ class Boss:
             (20, 24, 42),
             (-25, 22, 42)
         ]
-
-        for offset_x, offset_y, radius in cloud_parts:
+        
+        rotation = progress * math.pi * 5
+        
+        for i, (offset_x, offset_y, radius) in enumerate(cloud_parts):
+            angle = rotation + i * math.pi / 3
+            
+            distance = math.sqrt(
+                offset_x * offset_x + offset_y * offset_y
+            )
+            
+            original_angle = math.atan2(offset_y, offset_x)
+            angle += original_angle
+            
+            current_distance = distance * collapse
+            
+            x = center_x + math.cos(angle) * current_distance
+            y = center_y + math.sin(angle) * current_distance
+            
+            current_radius = max(
+                1, round(radius * collapse)
+            )
+            
             pygame.draw.circle(
                 overlay,
                 (48, 48, 95, alpha),
-                (
-                    round(center_x + offset_x * body_scale),
-                    round(center_y + offset_y * body_scale)
-                ),
-                max(1, round(radius * body_scale))
-            )
-
-        ring_radius = max(2, round(115 * (1 - progress)))
-
-        pygame.draw.circle(
-            overlay, (75, 145, 255, alpha),
-            (center_x, center_y), 
-            ring_radius, 4
-        )
-
-        for i in range(6):
-            angle = (
-                progress * 5 + i * math.pi / 3
-            )
-
-            outer_x = center_x + math.cos(angle) * ring_radius
-            outer_y = center_y + math.sin(angle) * ring_radius
-
-            middle_x = center_x + math.cos(angle + 0.3) * ring_radius * 0.55
-            middle_y = center_y + math.sin(angle + 0.3) * ring_radius * 0.55
-
-            points = [
-                (round(outer_x), round(outer_y)),
-                (round(middle_x), round(middle_y)),
-                (center_x, center_y)
-            ]
-
-            pygame.draw.lines(
-                overlay, 
-                (255, 245, 255, alpha),
-                False, points, 2
-            )
-
-        if progress < 0.7:
-            core_radius = 12 + round(progress * 35)
-        else:
-            core_radius = max(
-                1, round(36 * (1 - (progress - 0.7) / 0.3))
-            )
-
-        pygame.draw.circle(
-            overlay, (55, 135, 255, alpha),
-            (center_x, center_y), core_radius + 10
-        )
-
-        pygame.draw.circle(
-            overlay, (185, 225, 255, alpha),
-            (center_x, center_y),
-            core_radius
-        )
-
-        pygame.draw.circle(
-            overlay, (255, 255, 255, alpha),
-            (center_x, center_y), 
-            max(1, core_radius // 2)
-        )
-
-        if progress > 0.78:
-            flash_progress = (progress - 0.78) / 0.22
-            flash_alpha = round(
-                220 * (1 - flash_progress)
-            )
-
-            flash_radius = round(
-                15 + flash_progress * 100
-            )
-
-            pygame.draw.circle(
-                overlay, (210, 240, 255, flash_alpha),
-                (center_x, center_y),
-                flash_radius
-            )
-
-        screen.blit(overlay, (0, 0))
-
-
-        if self.state == "lightning_warning":
-
-            marker_rect = camera.apply(
-                pygame.Rect(
-                    self.lightning_x - 38,
-                    self.lightning_floor_y - 12,
-                    76, 24
-                )
+                (round(x), round(y)),
+                current_radius
             )
             
-            pygame.draw.ellipse(
-                screen,
-                (255, 70, 70),
-                marker_rect,
-                3
+        for i in range(8):
+            points = []
+            
+            start_angle = i * math.pi / 4 + rotation
+            outer_radius = 125 * collapse
+            
+            for step in range(13):
+                t = step / 12
+                
+                angle = start_angle + t * 1.8
+                radius = outer_radius * (1 - t * 0.92)
+                
+                x = center_x + math.cos(angle) * radius
+                y = center_y + math.sin(angle) * radius
+                
+                points.append((round(x), round(y)))
+            
+            if len(points) > 1:
+                pygame.draw.lines(
+                    overlay,
+                    (135, 195, 255, alpha),
+                    False,
+                    points,
+                    3
+                )
+                
+        ring_radius = max(1, round(115 * collapse))
+        
+        pygame.draw.circle(
+            overlay,
+            (75, 145, 255, alpha),
+            (center_x, center_y),
+            ring_radius,
+            3
+        )
+        
+        if progress < 0.88:
+            inner_radius = max(1, round(75 * collapse))
+            
+            pygame.draw.cirlce(
+                overlay,
+                (190, 220, 255, alpha),
+                (center_x, center_y),
+                inner_radius, 2
             )
+            
+        if progress < 0.65:
+            core_radius = 12 + round(progress * 35)
+        else:
+            core_progress = (progress - 0.65) / 0.35
+            core_radius = max(
+                1, round(35 * (1 - core_progress))
+            )
+            
+        pygame.draw.circle(
+            overlay,
+            (55, 135, 235, alpha),
+            (center_x, center_y),
+            core_radius + 12
+        )
+        
+        pygame.draw.circle(
+            overlay,
+            (5, 5, 18, alpha),
+            (center_x, center_y),
+            max(1, core_radius)
+        )
             
     def draw_blades(self, screen, camera):
         center = camera.apply(self.rect).center

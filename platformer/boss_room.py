@@ -141,7 +141,7 @@ class BossRoom:
                 damage = projectile_manager.check_hit(target_rect)
                 
                 if damage > 0:
-                    self.boss.take_dmaage(damage)
+                    self.boss.take_damage(damage)
                     
             else:
                 damage = projectile_manager.check_hit(self.boss.rect)

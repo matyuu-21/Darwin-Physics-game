@@ -1555,6 +1555,26 @@ class Boss:
             if self.defeat_sink_y is None:
                 self.defeat_sink_y = self.pos.y + 150
 
+            if self.defeat_floor_y is None:
+                probe_rect = pygame.Rect(
+                    self.rect.left,
+                    self.rect.bottom,
+                    self.rect.width,
+                    settings.tile * 8
+                )
+
+                floor_tiles = [
+                    tile for tile in tilemap.get_solid_tiles(probe_rect)
+                    if tile.top >= self.rect.bottom
+                    and tile.left < self.rect.right
+                    and tile.right > self.rect.left
+                ]
+
+                if floor_tiles:
+                    self.defeat_floor_y = min(
+                        tile.top for tile in floor_tiles
+                    )
+
             self.pos.y += self.defeat_sink_speed * dt
             self.rect.y = round(self.pos.y)
 
@@ -2955,7 +2975,7 @@ class Boss:
         progress = max(0, min(1, progress))
         
         screen_rect = camera.apply(self.rect)
-        center_x, center_y = screen_rect.cneter
+        center_x, center_y = screen_rect.center
         
         overlay = pygame.Surface(
             screen.get_size(),
@@ -3041,7 +3061,7 @@ class Boss:
         if progress < 0.88:
             inner_radius = max(1, round(75 * collapse))
             
-            pygame.draw.cirlce(
+            pygame.draw.circle(
                 overlay,
                 (190, 220, 255, alpha),
                 (center_x, center_y),
@@ -3608,17 +3628,7 @@ class Boss:
                 burst_radius, 4
             )
 
-        floor_screen_y = round(
-            self.defeat_sink_y - camera.y
-        )
-
-        visible_area = pygame.Rect(
-            0, 0,
-            screen.get_width(),
-            max(0, min(screen.get_height(), floor_screen_y))
-        )
-
-        screen.blit(effect, (0, 0), visible_area)
+        screen.blit(effect, (0, 0))
 
     def draw_slash(self, screen, camera):
         if self.state not in ("slash_warning", "slash"):
@@ -4058,7 +4068,7 @@ class Boss:
             progress * 540
         )
 
-        boss_image = pygame.transofrm.scale(
+        boss_image = pygame.transform.scale(
             boss_image,
             (width, height)
         )
@@ -4209,7 +4219,7 @@ class Boss:
 
         screen.blit(boss_image, boss_rect)
 
-        effect = pygame.Surfaec(
+        effect = pygame.Surface(
             screen.get_size(), pygame.SRCALPHA
         )
 
@@ -4273,7 +4283,7 @@ class Boss:
             core_radius + 7
         )
 
-        pygame.draw.cirlce(
+        pygame.draw.circle(
             effect,
             (240, 210, 255, alpha),
             (center_x, center_y),
@@ -4309,7 +4319,7 @@ class Boss:
         width = max(2, round(screen_rect.width * scale))
         height = max(2, round(screen_rect.height * scale))
 
-        boss_image = pygame.Surfaec(
+        boss_image = pygame.Surface(
             screen_rect.size,
             pygame.SRCALPHA
         )
@@ -4386,7 +4396,7 @@ class Boss:
 
                 pygame.draw.line(
                     overlay, (255, 100, 180, asymptote_alpha),
-                    (x, center_y - asymptote_height)
+                    (x, center_y - asymptote_height),
                     (x, center_y + asymptote_height),
                     3
                 )

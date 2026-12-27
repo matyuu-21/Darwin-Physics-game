@@ -13,7 +13,7 @@ class Player:
             settings.player_height
         )
 
-        self.sprite_folder = Path(__file__).resolve().parent / "assets" / "player"
+        self.sprite_folder = Path(__file__).resolve().parent / "assets" 
 
         self.sprites = {
             "idle": None,
@@ -364,10 +364,10 @@ class Player:
 
             if self.walk_animation_timer >= self.walk_frame_time:
                 self.walk_animation_timer -= self.walk_frame_time
-
                 self.walk_frame = (
                     self.walk_frame + 1
-                ) % len(self.sprites["walk"])
+                ) % len(self.sprite["walk"])
+
             else:
                 self.walk_animation_timer = 0
                 self.walk_frame = 0
@@ -414,7 +414,7 @@ class Player:
         scale = 2 if self.grown else 1
 
         draw_width = settings.player_width * scale
-        draw_height = settings.player.height * scale
+        draw_height = settings.player_height * scale
 
         sprite = pygame.transform.scale(
             sprite,
@@ -448,7 +448,7 @@ class Player:
 
         walk_folder = self.sprite_folder / "walk"
 
-        for frame_number in range(4):
+        for frame_number in range(2):
             sprite_path = walk_folder / f"{frame_number}.png"
 
             if sprite_path.exists():

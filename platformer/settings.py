@@ -13,6 +13,8 @@ player_width = 52
 player_height = tile
 grown_player_height = tile * 2
 
+use_player_sprites = True
+
 #movements per pixel per second
 max_run = 380
 ground_accel = 2600

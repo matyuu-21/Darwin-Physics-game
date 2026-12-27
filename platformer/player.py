@@ -1,4 +1,5 @@
 import math, pygame, settings
+from pathlib import Path
 
 class Player:
     def __init__(self, spawn_point):
@@ -11,6 +12,22 @@ class Player:
             settings.player_width,
             settings.player_height
         )
+
+        self.sprite_folder = Path(__file__).resolve().parent / "assets" / "player"
+
+        self.sprites = {
+            "idle": None,
+            "crouch": None,
+            "jump": None,
+            "walk": []
+        }
+
+        self.load_sprites()
+
+        self.crouching = False
+        self.walk_frame = 0
+        self.walk_animation_timer = 0
+        self.walk_frame_time = 0.12
 
         self.facing = 1 #right is 1 -1 is left
 
@@ -338,16 +355,105 @@ class Player:
         if self.pos.y > tilemap.height_px + settings.tile:
             self.fell_out = True
 
+        self.crouching = keys[pygame.K_DOWN]
+
+        walking = self.on_ground and abs(self.vel.x) > 20
+
+        if walking and self.sprites["walk"]:
+            self.walk_animation_timer += dt
+
+            if self.walk_animation_timer >= self.walk_frame_time:
+                self.walk_animation_timer -= self.walk_frame_time
+
+                self.walk_frame = (
+                    self.walk_frame + 1
+                ) % len(self.sprites["walk"])
+            else:
+                self.walk_animation_timer = 0
+                self.walk_frame = 0
+
     def draw(self, screen, camera):
         if self.invincible_timer > 0:
             if int(self.invincible_timer * 10) % 2 == 0:
                 return
-        player_color = (255, 140, 0)
+
+        screen_rect = camera.apply(self.rect)
+
+        if not settings.use_player_sprites:
+            player_color = (255, 140, 0)
+
+            if self.rainbow_timer > 0:
+                hue = (pygame.time.get_ticks() * 0.001) % 1
+                player_color = pygame.Color(0)
+                player_color.hsva = (hue * 360, 100, 100, 100)
+
+            pygame.draw.rect(screen, player_color, screen_rect)
+            return
+
+        sprite = None
+
+        if self.crouching and self.on_ground:
+            sprite = self.sprites["crouch"]
+
+        elif not self.on_ground:
+            sprite = self.sprites["jump"]
+
+        elif abs(self.vel.x) > 20 and self.sprites["walk"]:
+            sprite = self.sprites["walk"][self.walk_frame]
+
+        else:
+            sprite = self.sprites["idle"]
+
+        if sprite is None:
+            sprite = self.sprites["idle"]
+
+        if sprite is None:
+            pygame.draw.rect(screen, (255, 140, 0), screen_rect)
+            return
+
+        scale = 2 if self.grown else 1
+
+        draw_width = settings.player_width * scale
+        draw_height = settings.player.height * scale
+
+        sprite = pygame.transform.scale(
+            sprite,
+            (draw_width, draw_height)
+        )
+
+        if self.facing < 0:
+            sprite = pygame.transform.flip(sprite, True, False)
 
         if self.rainbow_timer > 0:
             hue = (pygame.time.get_ticks() * 0.001) % 1
-            player_color = pygame.Color(0)
-            player_color.hsva = (hue * 360, 100, 100, 100)
+            tint = pygame.Color(0)
+            tint.hsva = (hue * 360, 100, 100, 100)
 
-        screen_rect = camera.apply(self.rect)
-        pygame.draw.rect(screen, player_color, screen_rect)
+            sprite = sprite.copy()
+            sprite.fill(tint, special_flags=pygame.BLEND_RGBA_MULT)
+
+        draw_x = screen_rect.centerx - draw_width // 2
+        draw_y = screen_rect.bottom - draw_height
+
+        screen.blit(sprite, (draw_x, draw_y)) 
+
+    def load_sprites(self):
+        for sprite_name in ("idle", "crouch", "jump"):
+            sprite_path = self.sprite_folder / f"{sprite_name}.png"
+
+            if sprite_path.exists():
+                self.sprites[sprite_name] = pygame.image.load(
+                    str(sprite_path)
+                ).convert_alpha()
+
+        walk_folder = self.sprite_folder / "walk"
+
+        for frame_number in range(4):
+            sprite_path = walk_folder / f"{frame_number}.png"
+
+            if sprite_path.exists():
+                sprite = pygame.image.load(
+                    str(sprite_path)
+                ).convert_alpha()
+
+                self.sprites["walk"].append(sprite)

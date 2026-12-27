@@ -372,11 +372,11 @@ class Player:
                 self.walk_animation_timer -= self.walk_frame_time
                 self.walk_frame = (
                     self.walk_frame + 1
-                ) % len(self.sprite["walk"])
+                ) % len(self.sprites["walk"])
 
-            else:
-                self.walk_animation_timer = 0
-                self.walk_frame = 0
+        else:
+            self.walk_animation_timer = 0
+            self.walk_frame = 0
 
     def draw(self, screen, camera):
         if self.invincible_timer > 0:
